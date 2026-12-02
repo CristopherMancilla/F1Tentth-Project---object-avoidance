@@ -1,4 +1,4 @@
-# Part B / Parte B: Sepang with 5 obstacles / Sepang con 5 obstáculos
+# Part B / Parte B: Sepang with 5 obstacles and dynamic obstacles / Sepang con 5 obstáculos y obstáculos dinámicos
 
 **[English](#english) | [Español](#español)**
 
@@ -97,6 +97,60 @@ ros2 run controllers gap_node --ros-args -r __node:=opp_node \
 
 With two cars the simulator only advances when **both** receive commands, so start both nodes. The test ends when the faster car (car 1) completes its 10 laps; it then stops and prints its summary. In RViz, car 1's trajectory is **red** and car 2's is **blue**; each one restarts when its car crosses the start line.
 
+### With four cars (two more robots using remapping)
+
+Two more robots (cars 3 and 4) can be added as dynamic obstacles. The simulator bridge (`gym_bridge`) supports up to **4 cars**, and the four of them run the same `gap_node` from the first part. The 4-car setup is in its own config, `sim_4cars.yaml`, so `sim.yaml` (two cars) and `sim_partA.yaml` (one car) are unchanged.
+
+![Sepang with the four cars at their start positions](docs/sepang_four_cars.png)
+
+*Start positions, 5 m apart on the main straight. Bottom: close-up.*
+
+| Car | Start pose (x, y, θ) | Max speed | LiDAR | Odometry | Commands | Color in RViz (model / trajectory) |
+|---|---|---|---|---|---|---|
+| Car 1 | (0, 0, 0) | normal (`gap_node` defaults) | `/scan` | `/ego_racecar/odom` | `/drive` | blue / red |
+| Car 2 | (5, 0, 0) | 2.3 m/s | `/opp_scan` | `/opp_racecar/odom` | `/opp_drive` | orange / blue |
+| Car 3 | (10, 0.86, 0.086) | 2.3 m/s | `/car3/scan` | `/car3/odom` | `/car3/drive` | green / green |
+| Car 4 | (15, 1.29, 0.086) | 2.3 m/s | `/car4/scan` | `/car4/odom` | `/car4/drive` | purple / purple |
+
+**How the remapping works.** By default `gap_node` reads `/scan` and `/ego_racecar/odom` and publishes `/drive`. ROS remapping (`-r old:=new`) changes those names when the node starts, without touching the code: `-r /scan:=/car3/scan -r /ego_racecar/odom:=/car3/odom -r /drive:=/car3/drive` makes a copy of `gap_node` drive car 3, and `-r __node:=car3_node` gives it a unique node name. Car 2 uses the node's topic parameters instead (`-p scan_topic:=/opp_scan ...`); both ways are equivalent.
+
+**What was added to the simulator:**
+
+| File | Change |
+|---|---|
+| `src/f1tenth_gym_ros/f1tenth_gym_ros/gym_bridge.py` | supports up to 4 cars; cars 3 and 4 publish `/<car>/scan`, `/<car>/odom` and the TF frames `<car>/base_link`, `<car>/laser`, and listen to `/<car>/drive` |
+| `src/f1tenth_gym_ros/config/sim_4cars.yaml` | obstacle map, `num_agent: 4`, start poses of the four cars (`sx2`, `sy2`, `stheta2`, `sx3`, …) and their namespaces (`extra_namespaces: ['car3', 'car4']`) |
+| `src/f1tenth_gym_ros/launch/racecar.xacro` | generic car model for RViz; name and color are arguments (`car_name:=car3 color:="0.2 0.8 0.2 1."`) |
+| `src/f1tenth_gym_ros/launch/gym_bridge_launch.py`, `gym_bridge.rviz` | start and show the models of cars 3 and 4 |
+| `src/f1tenth_gym_ros/f1tenth_gym_ros/lap_visualizer.py` | draws the trajectories of cars 3 and 4 (parameter `extra_odom_topics`) |
+
+**Run the simulation (5 terminals).** Build once (`colcon build` and `source install/setup.bash`); then in each terminal run `cd ~/F1Tenth-Repository && source /opt/ros/humble/setup.bash && source install/setup.bash`:
+
+```bash
+# Terminal 1: simulator with four cars
+ros2 launch f1tenth_gym_ros gym_bridge_launch.py config:=sim_4cars.yaml
+
+# Terminal 2: car 1 (normal speed)
+ros2 run controllers gap_node --ros-args -r __node:=car1_node
+
+# Terminal 3: car 2 (slow)
+ros2 run controllers gap_node --ros-args -r __node:=car2_node \
+  -p scan_topic:=/opp_scan -p odom_topic:=/opp_racecar/odom -p drive_topic:=/opp_drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+
+# Terminal 4: car 3 (slow, remapped to /car3/...)
+ros2 run controllers gap_node --ros-args -r __node:=car3_node \
+  -r /scan:=/car3/scan -r /ego_racecar/odom:=/car3/odom -r /drive:=/car3/drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+
+# Terminal 5: car 4 (slow, remapped to /car4/...)
+ros2 run controllers gap_node --ros-args -r __node:=car4_node \
+  -r /scan:=/car4/scan -r /ego_racecar/odom:=/car4/odom -r /drive:=/car4/drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+```
+
+With several cars, the simulator only advances when **all of them** receive commands, so start the four `gap_node` instances; until then the cars stay still. The test ends when car 1 prints `RACE FINISHED` (10 laps, about 15 minutes); then stop every terminal with `Ctrl+C`. To record a rosbag of the four cars, add `/car3/scan /car3/odom /car3/drive /car4/scan /car4/odom /car4/drive` to the `ros2 bag record` command of the next section.
+
 ### Record a rosbag of the race
 
 A rosbag saves the LiDAR (`/scan`), odometry (position, linear and angular velocity) and command (`/drive`) topics while the race runs. In Part B there are two cars, so the three topics of each car are recorded:
@@ -194,7 +248,51 @@ RACE FINISHED: 10 laps
   Difference slowest - fastest: 13.46 s
 ```
 
-### 4.2 One car, first version of the map (Nov 18 2026)
+### 4.2 Four cars: cars 2, 3 and 4 as dynamic obstacles (Dec 2 2026)
+
+Full simulator test with `sim_4cars.yaml` (obstacle map, four cars, start poses of the table above). The four cars run `gap_node`; cars 2, 3 and 4 at 2.3 m/s, cars 3 and 4 through remapping. The test ends when car 1 completes its 10 laps.
+
+| Car | Laps | Near-collisions | Contacts with walls or obstacles | Average lap |
+|---|---|---|---|---|
+| Car 1 | **10/10** | **0** | **0** | 87.82 s |
+| Car 2 | 4 | 0 | 0 | ~216 s |
+| Car 3 | 4 | 0 | 0 | ~215 s |
+| Car 4 | 4 | 0 | 0 | ~214 s |
+
+Contacts were checked by comparing each car's footprint with the map during the whole test. Car 1 overtook the three slow cars many times without touching them; the closest approach was 0.61 m between centers (car 1 and car 3, at (-24.7, 37.1)). Car 1: fastest lap 5 (84.56 s), slowest lap 9 (91.24 s), total 878.22 s and 4762.1 m, average speed 5.42 m/s, top speed 9.02 m/s.
+
+Summary printed by `gap_node` (car 1) at the end:
+
+```
+  Lap | Time (s) | Dist (m) | Avg (m/s) | Max (m/s) | Near-coll | Status
+  --------------------------------------------------------------------------
+    1 |    90.69 |    477.5 |      5.27 |      8.87 |         0 | TOO SLOW
+    2 |    87.12 |    476.1 |      5.46 |      8.88 |         0 | TOO SLOW
+    3 |    86.69 |    475.5 |      5.48 |      8.93 |         0 | TOO SLOW
+    4 |    85.45 |    476.4 |      5.58 |      8.99 |         0 | TOO SLOW
+    5 |    84.56 |    475.7 |      5.63 |      8.90 |         0 | TOO SLOW  <-- FASTEST
+    6 |    91.01 |    476.7 |      5.24 |      8.91 |         0 | TOO SLOW
+    7 |    86.92 |    476.4 |      5.48 |      8.89 |         0 | TOO SLOW
+    8 |    85.28 |    475.7 |      5.58 |      8.97 |         0 | TOO SLOW
+    9 |    91.24 |    476.4 |      5.22 |      9.02 |         0 | TOO SLOW  <-- SLOWEST
+   10 |    89.26 |    475.7 |      5.33 |      8.86 |         0 | TOO SLOW
+  --------------------------------------------------------------------------
+  Total time:          878.22 s (14.64 min)
+  Total distance:      4762.1 m (4.762 km)
+  Average speed:       5.42 m/s
+  Top speed:           9.02 m/s (lap 9)
+  Average lap:         87.82 s (std dev 2.40 s) | average lap distance: 476.2 m
+  Laps <= 60 s: 0/10 | laps <= 75 s: 0/10
+  Near-collisions:     0
+  --------------------------------------------------------------------------
+  WINNING LAP (fastest):  lap 5 with 84.56 s (475.7 m, 5.63 m/s average)
+  SLOWEST LAP (longest):  lap 9 with 91.24 s (476.4 m, 5.22 m/s average)
+  Difference slowest - fastest: 6.69 s
+```
+
+`gap_node` treats the other cars as walls and does not predict their motion, so overtaking at the narrowest points of the track (next to an obstacle or in a hairpin) can still fail in some runs. In this test every overtake happened with enough room.
+
+### 4.3 One car, first version of the map (Nov 18 2026)
 
 Full simulator test (`Sepang_obs_map` with 5 squares of 0.5 × 0.5 m at the same positions, `gap_node` with its default parameters):
 
@@ -297,6 +395,9 @@ Para mover, agregar o cambiar los obstáculos, edita la lista `OBSTACLES` del sc
 | `src/f1tenth_gym_ros/config/sim.yaml` | elige el mapa (`map_path`) |
 | `docs/sepang_obs_preview.png` | imagen del mapa con los obstáculos marcados |
 | `docs/sepang_obstacles_zoom.png` | detalle de cada obstáculo |
+| `docs/sepang_four_cars.png` | posiciones iniciales de los cuatro carros |
+| `src/f1tenth_gym_ros/config/sim_4cars.yaml` | configuración con cuatro carros |
+| `src/f1tenth_gym_ros/launch/racecar.xacro` | modelo genérico de carro (carros 3 y 4) |
 | `src/f1tenth_gym_ros/f1tenth_gym_ros/lap_visualizer.py` | dibuja en RViz la línea de inicio (verde) y las trayectorias del carro 1 (rojo) y del carro 2 (azul) |
 
 ## 3. Elegir el mapa con obstáculos
@@ -384,6 +485,60 @@ Con dos carros, el simulador solo avanza cuando **ambos** reciben comandos, así
 |---|---|
 | Vueltas | 10 consecutivas |
 | Colisiones | ninguna (`Near-collisions: 0` en el resumen) |
+
+### Con cuatro carros (dos robots más usando remapeo)
+
+Se pueden agregar dos robots más (carros 3 y 4) como obstáculos dinámicos. El puente del simulador (`gym_bridge`) soporta hasta **4 carros**, y los cuatro usan el mismo `gap_node` de la primera parte. La configuración de 4 carros está en su propio archivo, `sim_4cars.yaml`, así que `sim.yaml` (dos carros) y `sim_partA.yaml` (un carro) no cambian.
+
+![Sepang con los cuatro carros en su posición inicial](docs/sepang_four_cars.png)
+
+*Posiciones iniciales, separadas 5 m en la recta principal. Abajo: detalle.*
+
+| Carro | Pose inicial (x, y, θ) | Velocidad máxima | LiDAR | Odometría | Comandos | Color en RViz (modelo / trayectoria) |
+|---|---|---|---|---|---|---|
+| Carro 1 | (0, 0, 0) | normal (valores por defecto de `gap_node`) | `/scan` | `/ego_racecar/odom` | `/drive` | azul / rojo |
+| Carro 2 | (5, 0, 0) | 2.3 m/s | `/opp_scan` | `/opp_racecar/odom` | `/opp_drive` | naranja / azul |
+| Carro 3 | (10, 0.86, 0.086) | 2.3 m/s | `/car3/scan` | `/car3/odom` | `/car3/drive` | verde / verde |
+| Carro 4 | (15, 1.29, 0.086) | 2.3 m/s | `/car4/scan` | `/car4/odom` | `/car4/drive` | morado / morado |
+
+**Cómo funciona el remapeo.** Por defecto `gap_node` lee `/scan` y `/ego_racecar/odom` y publica en `/drive`. El remapeo de ROS (`-r viejo:=nuevo`) cambia esos nombres al iniciar el nodo, sin tocar el código: `-r /scan:=/car3/scan -r /ego_racecar/odom:=/car3/odom -r /drive:=/car3/drive` hace que una copia de `gap_node` maneje el carro 3, y `-r __node:=car3_node` le da un nombre de nodo único. El carro 2 usa en cambio los parámetros de tópicos del nodo (`-p scan_topic:=/opp_scan ...`); las dos formas son equivalentes.
+
+**Qué se agregó al simulador:**
+
+| Archivo | Cambio |
+|---|---|
+| `src/f1tenth_gym_ros/f1tenth_gym_ros/gym_bridge.py` | soporta hasta 4 carros; los carros 3 y 4 publican `/<carro>/scan`, `/<carro>/odom` y los marcos TF `<carro>/base_link`, `<carro>/laser`, y escuchan `/<carro>/drive` |
+| `src/f1tenth_gym_ros/config/sim_4cars.yaml` | mapa con obstáculos, `num_agent: 4`, poses iniciales de los cuatro carros (`sx2`, `sy2`, `stheta2`, `sx3`, …) y sus nombres (`extra_namespaces: ['car3', 'car4']`) |
+| `src/f1tenth_gym_ros/launch/racecar.xacro` | modelo genérico de carro para RViz; el nombre y el color son argumentos (`car_name:=car3 color:="0.2 0.8 0.2 1."`) |
+| `src/f1tenth_gym_ros/launch/gym_bridge_launch.py`, `gym_bridge.rviz` | inician y muestran los modelos de los carros 3 y 4 |
+| `src/f1tenth_gym_ros/f1tenth_gym_ros/lap_visualizer.py` | dibuja las trayectorias de los carros 3 y 4 (parámetro `extra_odom_topics`) |
+
+**Correr la simulación (5 terminales).** Compila una vez (`colcon build` y `source install/setup.bash`); luego, en cada terminal ejecuta `cd ~/F1Tenth-Repository && source /opt/ros/humble/setup.bash && source install/setup.bash`:
+
+```bash
+# Terminal 1: simulador con cuatro carros
+ros2 launch f1tenth_gym_ros gym_bridge_launch.py config:=sim_4cars.yaml
+
+# Terminal 2: carro 1 (velocidad normal)
+ros2 run controllers gap_node --ros-args -r __node:=car1_node
+
+# Terminal 3: carro 2 (lento)
+ros2 run controllers gap_node --ros-args -r __node:=car2_node \
+  -p scan_topic:=/opp_scan -p odom_topic:=/opp_racecar/odom -p drive_topic:=/opp_drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+
+# Terminal 4: carro 3 (lento, remapeado a /car3/...)
+ros2 run controllers gap_node --ros-args -r __node:=car3_node \
+  -r /scan:=/car3/scan -r /ego_racecar/odom:=/car3/odom -r /drive:=/car3/drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+
+# Terminal 5: carro 4 (lento, remapeado a /car4/...)
+ros2 run controllers gap_node --ros-args -r __node:=car4_node \
+  -r /scan:=/car4/scan -r /ego_racecar/odom:=/car4/odom -r /drive:=/car4/drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+```
+
+Con varios carros, el simulador solo avanza cuando **todos** reciben comandos, así que hay que iniciar los cuatro `gap_node`; mientras tanto los carros se quedan quietos. La prueba termina cuando el carro 1 muestra `RACE FINISHED` (10 vueltas, unos 15 minutos); luego detén todas las terminales con `Ctrl+C`. Para grabar un rosbag de los cuatro carros, agrega `/car3/scan /car3/odom /car3/drive /car4/scan /car4/odom /car4/drive` al comando `ros2 bag record` de la sección siguiente.
 
 ### Grabar un rosbag de la carrera
 
@@ -482,7 +637,51 @@ RACE FINISHED: 10 laps
   Difference slowest - fastest: 13.46 s
 ```
 
-### 5.2 Un carro, primera versión del mapa (18-nov-2026)
+### 5.2 Cuatro carros: carros 2, 3 y 4 como obstáculos dinámicos (2-dic-2026)
+
+Prueba completa en el simulador con `sim_4cars.yaml` (mapa con obstáculos, cuatro carros, poses iniciales de la tabla anterior). Los cuatro carros usan `gap_node`; los carros 2, 3 y 4 a 2.3 m/s, los carros 3 y 4 mediante remapeo. La prueba termina cuando el carro 1 completa sus 10 vueltas.
+
+| Carro | Vueltas | Casi-colisiones | Contactos con paredes u obstáculos | Vuelta promedio |
+|---|---|---|---|---|
+| Carro 1 | **10/10** | **0** | **0** | 87.82 s |
+| Carro 2 | 4 | 0 | 0 | ~216 s |
+| Carro 3 | 4 | 0 | 0 | ~215 s |
+| Carro 4 | 4 | 0 | 0 | ~214 s |
+
+Los contactos se verificaron comparando la huella de cada carro con el mapa durante toda la prueba. El carro 1 adelantó muchas veces a los tres carros lentos sin tocarlos; el mayor acercamiento fue de 0.61 m entre centros (carros 1 y 3, en (-24.7, 37.1)). Carro 1: vuelta más rápida la 5 (84.56 s), más lenta la 9 (91.24 s), total 878.22 s y 4762.1 m, velocidad promedio 5.42 m/s, máxima 9.02 m/s.
+
+Resumen impreso por `gap_node` (carro 1) al terminar:
+
+```
+  Lap | Time (s) | Dist (m) | Avg (m/s) | Max (m/s) | Near-coll | Status
+  --------------------------------------------------------------------------
+    1 |    90.69 |    477.5 |      5.27 |      8.87 |         0 | TOO SLOW
+    2 |    87.12 |    476.1 |      5.46 |      8.88 |         0 | TOO SLOW
+    3 |    86.69 |    475.5 |      5.48 |      8.93 |         0 | TOO SLOW
+    4 |    85.45 |    476.4 |      5.58 |      8.99 |         0 | TOO SLOW
+    5 |    84.56 |    475.7 |      5.63 |      8.90 |         0 | TOO SLOW  <-- FASTEST
+    6 |    91.01 |    476.7 |      5.24 |      8.91 |         0 | TOO SLOW
+    7 |    86.92 |    476.4 |      5.48 |      8.89 |         0 | TOO SLOW
+    8 |    85.28 |    475.7 |      5.58 |      8.97 |         0 | TOO SLOW
+    9 |    91.24 |    476.4 |      5.22 |      9.02 |         0 | TOO SLOW  <-- SLOWEST
+   10 |    89.26 |    475.7 |      5.33 |      8.86 |         0 | TOO SLOW
+  --------------------------------------------------------------------------
+  Total time:          878.22 s (14.64 min)
+  Total distance:      4762.1 m (4.762 km)
+  Average speed:       5.42 m/s
+  Top speed:           9.02 m/s (lap 9)
+  Average lap:         87.82 s (std dev 2.40 s) | average lap distance: 476.2 m
+  Laps <= 60 s: 0/10 | laps <= 75 s: 0/10
+  Near-collisions:     0
+  --------------------------------------------------------------------------
+  WINNING LAP (fastest):  lap 5 with 84.56 s (475.7 m, 5.63 m/s average)
+  SLOWEST LAP (longest):  lap 9 with 91.24 s (476.4 m, 5.22 m/s average)
+  Difference slowest - fastest: 6.69 s
+```
+
+`gap_node` trata a los otros carros como paredes y no predice su movimiento, así que un adelantamiento en los puntos más angostos de la pista (junto a un obstáculo o en una horquilla) todavía puede fallar en algunas corridas. En esta prueba todos los adelantamientos ocurrieron con espacio suficiente.
+
+### 5.3 Un carro, primera versión del mapa (18-nov-2026)
 
 Prueba completa en el simulador (`Sepang_obs_map` con 5 cuadrados de 0.5 × 0.5 m en las mismas posiciones, `gap_node` con sus parámetros por defecto):
 
@@ -537,5 +736,8 @@ Con las formas nuevas (cilindros y rectángulos), la prueba de un solo carro se 
 | El carro no se mueve o queda pegado a una pared | no estaba en la línea de inicio; reinícialo con **2D Pose Estimate** |
 | El carro toca un obstáculo | baja `v_max` o sube `safety_margin`: `ros2 run controllers gap_node --ros-args -p v_max:=10.0 -p safety_margin:=0.30` |
 | Con dos carros, ninguno se mueve | el simulador espera comandos de **ambos** carros: inicia también el nodo del carro 2 |
+| Con cuatro carros, ninguno se mueve | el simulador espera comandos de **los cuatro** carros: revisa que estén corriendo `car1_node` … `car4_node` (`ros2 node list`) |
+| Un carro 3 o 4 no recibe datos | revisa el remapeo: `ros2 node info /car3_node` debe mostrar `/car3/scan`, `/car3/odom` y `/car3/drive` |
+| No se ven los carros 3 y 4 en RViz | el launch debe usar `config:=sim_4cars.yaml` y hay que recompilar después de cambiarlo |
 | No se ve la trayectoria azul | `num_agent` no es 2, o no se recompiló después de cambiar `sim.yaml` |
 | Error `publisher's context is invalid` al detener con Ctrl+C | aparece al cerrar `gap_node` después del resumen; no afecta la prueba |

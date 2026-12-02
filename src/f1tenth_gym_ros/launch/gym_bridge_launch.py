@@ -95,6 +95,22 @@ def launch_setup(context):
     )
 
     params = config_dict['bridge']['ros__parameters']
+    # Extra cars (agents 3 and 4): generic model, one color each
+    num_agent = params['num_agent']
+    extra_ns = list(params.get('extra_namespaces', ['car3', 'car4']))[:max(num_agent - 2, 0)]
+    extra_colors = ['0.2 0.8 0.2 1.', '0.6 0.3 0.9 1.']   # green, purple
+    extra_robot_publishers = [
+        Node(
+            package='robot_state_publisher',
+            executable='robot_state_publisher',
+            name=f'{ns}_robot_state_publisher',
+            parameters=[{'robot_description': Command([
+                'xacro ', os.path.join(get_package_share_directory('f1tenth_gym_ros'), 'launch', 'racecar.xacro'),
+                f' car_name:={ns}', f' color:="{extra_colors[k % len(extra_colors)]}"'])}],
+            remappings=[('/robot_description', f'{ns}_robot_description')]
+        )
+        for k, ns in enumerate(extra_ns)
+    ]
     lap_visualizer_node = Node(
         package='f1tenth_gym_ros',
         executable='lap_visualizer',
@@ -104,7 +120,8 @@ def launch_setup(context):
                      'stheta': float(params['stheta']),
                      'odom_topic': '/' + params['ego_namespace'] + '/' + params['ego_odom_topic'],
                      'opp_odom_topic': ('/' + params['opp_namespace'] + '/' + params['opp_odom_topic'])
-                                       if has_opp else ''}]
+                                       if has_opp else '',
+                     'extra_odom_topics': [f'/{ns}/odom' for ns in extra_ns] or ['']}]
     )
 
     # finalize
@@ -116,5 +133,7 @@ def launch_setup(context):
     ld.add_action(lap_visualizer_node)
     if has_opp:
         ld.add_action(opp_robot_publisher)
+    for node in extra_robot_publishers:
+        ld.add_action(node)
 
     return ld.entities

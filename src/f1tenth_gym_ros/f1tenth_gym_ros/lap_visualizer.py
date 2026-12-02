@@ -3,6 +3,7 @@
 - Start/finish line: green.
 - First car (ego) trajectory: red.
 - Second car (opponent) trajectory: blue, only when opp_odom_topic is set.
+- Cars 3 and 4 trajectories: green and purple, from extra_odom_topics.
 
 Each trajectory is cleared every time its car crosses the start line in the
 forward direction, so every lap is drawn from scratch.
@@ -42,6 +43,8 @@ class LapVisualizer(Node):
         self.declare_parameter('odom_topic', '/ego_racecar/odom')
         # Second car; leave empty when there is only one car
         self.declare_parameter('opp_odom_topic', '')
+        # More cars (e.g. /car3/odom, /car4/odom); [''] when there are none
+        self.declare_parameter('extra_odom_topics', [''])
         self.declare_parameter('frame_id', 'map')
         # Half length of the start line used until the map arrives
         self.declare_parameter('default_half_width', 1.5)
@@ -84,6 +87,15 @@ class LapVisualizer(Node):
             self.cars.append(opp)
             self.create_subscription(Odometry, opp_topic,
                                      lambda msg, car=opp: self.odom_cb(car, msg), 10)
+
+        extra_colors = [(0.1, 0.8, 0.1), (0.6, 0.2, 0.9)]   # green, purple
+        extra_topics = [t for t in self.get_parameter('extra_odom_topics').value if t]
+        for k, topic in enumerate(extra_topics):
+            car = CarTrack(f'Car {3 + k}', f'trajectory_car{3 + k}',
+                           extra_colors[k % len(extra_colors)])
+            self.cars.append(car)
+            self.create_subscription(Odometry, topic,
+                                     lambda msg, car=car: self.odom_cb(car, msg), 10)
 
         self.marker_pub = self.create_publisher(MarkerArray, '/lap_markers', 10)
         self.create_timer(0.1, self.publish_markers)

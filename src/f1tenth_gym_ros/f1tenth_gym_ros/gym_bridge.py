@@ -73,12 +73,21 @@ class GymBridge(Node):
 
         self.declare_parameter('kb_teleop', False)  # Tipo 'bool' con valor predeterminado
 
+        # Extra cars (agents 3 and 4). Each one publishes /<namespace>/scan and
+        # /<namespace>/odom and listens to /<namespace>/drive, so the same
+        # gap_node can drive it through ROS remapping.
+        self.declare_parameter('extra_namespaces', ['car3', 'car4'])
+        for i in (2, 3):
+            self.declare_parameter(f'sx{i}', 0.0)
+            self.declare_parameter(f'sy{i}', 0.0)
+            self.declare_parameter(f'stheta{i}', 0.0)
+
 
 
         # check num_agents
         num_agents = self.get_parameter('num_agent').value
-        if num_agents < 1 or num_agents > 2:
-            raise ValueError('num_agents should be either 1 or 2.')
+        if num_agents < 1 or num_agents > 4:
+            raise ValueError('num_agents should be between 1 and 4.')
         elif type(num_agents) != int:
             raise ValueError('num_agents should be an int.')
 
@@ -107,7 +116,23 @@ class GymBridge(Node):
         ego_odom_topic = self.ego_namespace + '/' + self.get_parameter('ego_odom_topic').value
         self.scan_distance_to_base_link = self.get_parameter('scan_distance_to_base_link').value
         
-        if num_agents == 2:
+        # Extra cars (agents 3 and 4): one dict per car
+        self.extras = []
+        extra_ns = list(self.get_parameter('extra_namespaces').value)
+        for i in range(2, num_agents):
+            self.extras.append({
+                'ns': extra_ns[i - 2],
+                'pose': [self.get_parameter(f'sx{i}').value,
+                         self.get_parameter(f'sy{i}').value,
+                         self.get_parameter(f'stheta{i}').value],
+                'speed': [0.0, 0.0, 0.0],
+                'requested_speed': 0.0,
+                'steer': 0.0,
+                'published': False,
+                'scan': [],
+            })
+
+        if num_agents >= 2:
             self.has_opp = True
             self.opp_namespace = self.get_parameter('opp_namespace').value
             sx1 = self.get_parameter('sx1').value
@@ -118,9 +143,12 @@ class GymBridge(Node):
             self.opp_requested_speed = 0.0
             self.opp_steer = 0.0
             self.opp_collision = False
-            self.obs, _ , self.done, _ = self.env.reset(np.array([[sx, sy, stheta], [sx1, sy1, stheta1]]))
+            self.obs, _ , self.done, _ = self.env.reset(np.array(
+                [[sx, sy, stheta], [sx1, sy1, stheta1]] + [list(e['pose']) for e in self.extras]))
             self.ego_scan = list(self.obs['scans'][0])
             self.opp_scan = list(self.obs['scans'][1])
+            for k, e in enumerate(self.extras):
+                e['scan'] = list(self.obs['scans'][2 + k])
 
             opp_scan_topic = self.get_parameter('opp_scan_topic').value
             opp_odom_topic = self.opp_namespace + '/' + self.get_parameter('opp_odom_topic').value
@@ -145,12 +173,18 @@ class GymBridge(Node):
         self.ego_scan_pub = self.create_publisher(LaserScan, ego_scan_topic, 10)
         self.ego_odom_pub = self.create_publisher(Odometry, ego_odom_topic, 10)
         self.ego_drive_published = False
-        if num_agents == 2:
+        if num_agents >= 2:
             self.opp_scan_pub = self.create_publisher(LaserScan, opp_scan_topic, 10)
             self.ego_opp_odom_pub = self.create_publisher(Odometry, ego_opp_odom_topic, 10)
             self.opp_odom_pub = self.create_publisher(Odometry, opp_odom_topic, 10)
             self.opp_ego_odom_pub = self.create_publisher(Odometry, opp_ego_odom_topic, 10)
             self.opp_drive_published = False
+        for e in self.extras:
+            e['scan_pub'] = self.create_publisher(LaserScan, '/' + e['ns'] + '/scan', 10)
+            e['odom_pub'] = self.create_publisher(Odometry, '/' + e['ns'] + '/odom', 10)
+            e['drive_sub'] = self.create_subscription(
+                AckermannDriveStamped, '/' + e['ns'] + '/drive',
+                lambda msg, e=e: self.extra_drive_callback(e, msg), 10)
 
         # subscribers
         self.ego_drive_sub = self.create_subscription(
@@ -163,7 +197,7 @@ class GymBridge(Node):
             '/initialpose',
             self.ego_reset_callback,
             10)
-        if num_agents == 2:
+        if num_agents >= 2:
             self.opp_drive_sub = self.create_subscription(
                 AckermannDriveStamped,
                 opp_drive_topic,
@@ -193,6 +227,15 @@ class GymBridge(Node):
         self.opp_steer = drive_msg.drive.steering_angle
         self.opp_drive_published = True
 
+    def extra_drive_callback(self, extra, drive_msg):
+        extra['requested_speed'] = drive_msg.drive.speed
+        extra['steer'] = drive_msg.drive.steering_angle
+        extra['published'] = True
+
+    def _extra_poses(self):
+        return [[self.obs['poses_x'][2 + k], self.obs['poses_y'][2 + k], self.obs['poses_theta'][2 + k]]
+                for k in range(len(self.extras))]
+
     def ego_reset_callback(self, pose_msg):
         rx = pose_msg.pose.pose.position.x
         ry = pose_msg.pose.pose.position.y
@@ -203,7 +246,7 @@ class GymBridge(Node):
         _, _, rtheta = euler.quat2euler([rqw, rqx, rqy, rqz], axes='sxyz')
         if self.has_opp:
             opp_pose = [self.obs['poses_x'][1], self.obs['poses_y'][1], self.obs['poses_theta'][1]]
-            self.obs, _ , self.done, _ = self.env.reset(np.array([[rx, ry, rtheta], opp_pose]))
+            self.obs, _ , self.done, _ = self.env.reset(np.array([[rx, ry, rtheta], opp_pose] + self._extra_poses()))
         else:
             self.obs, _ , self.done, _ = self.env.reset(np.array([[rx, ry, rtheta]]))
 
@@ -216,7 +259,7 @@ class GymBridge(Node):
             rqz = pose_msg.pose.orientation.z
             rqw = pose_msg.pose.orientation.w
             _, _, rtheta = euler.quat2euler([rqw, rqx, rqy, rqz], axes='sxyz')
-            self.obs, _ , self.done, _ = self.env.reset(np.array([list(self.ego_pose), [rx, ry, rtheta]]))
+            self.obs, _ , self.done, _ = self.env.reset(np.array([list(self.ego_pose), [rx, ry, rtheta]] + self._extra_poses()))
     def teleop_callback(self, twist_msg):
         if not self.ego_drive_published:
             self.ego_drive_published = True
@@ -233,8 +276,11 @@ class GymBridge(Node):
     def drive_timer_callback(self):
         if self.ego_drive_published and not self.has_opp:
             self.obs, _, self.done, _ = self.env.step(np.array([[self.ego_steer, self.ego_requested_speed]]))
-        elif self.ego_drive_published and self.has_opp and self.opp_drive_published:
-            self.obs, _, self.done, _ = self.env.step(np.array([[self.ego_steer, self.ego_requested_speed], [self.opp_steer, self.opp_requested_speed]]))
+        elif (self.ego_drive_published and self.has_opp and self.opp_drive_published
+              and all(e['published'] for e in self.extras)):
+            self.obs, _, self.done, _ = self.env.step(np.array(
+                [[self.ego_steer, self.ego_requested_speed], [self.opp_steer, self.opp_requested_speed]]
+                + [[e['steer'], e['requested_speed']] for e in self.extras]))
         self._update_sim_state()
 
     def timer_callback(self):
@@ -264,6 +310,18 @@ class GymBridge(Node):
             opp_scan.ranges = self.opp_scan
             self.opp_scan_pub.publish(opp_scan)
 
+        for e in self.extras:
+            extra_scan = LaserScan()
+            extra_scan.header.stamp = ts
+            extra_scan.header.frame_id = e['ns'] + '/laser'
+            extra_scan.angle_min = self.angle_min
+            extra_scan.angle_max = self.angle_max
+            extra_scan.angle_increment = self.angle_inc
+            extra_scan.range_min = 0.
+            extra_scan.range_max = 30.
+            extra_scan.ranges = e['scan']
+            e['scan_pub'].publish(extra_scan)
+
         # pub tf
         self._publish_odom(ts)
         self._publish_transforms(ts)
@@ -280,6 +338,11 @@ class GymBridge(Node):
             self.opp_speed[0] = self.obs['linear_vels_x'][1]
             self.opp_speed[1] = self.obs['linear_vels_y'][1]
             self.opp_speed[2] = self.obs['ang_vels_z'][1]
+        for k, e in enumerate(self.extras):
+            i = 2 + k
+            e['scan'] = list(self.obs['scans'][i])
+            e['pose'][:] = [self.obs['poses_x'][i], self.obs['poses_y'][i], self.obs['poses_theta'][i]]
+            e['speed'][:] = [self.obs['linear_vels_x'][i], self.obs['linear_vels_y'][i], self.obs['ang_vels_z'][i]]
 
         self.ego_pose[0] = self.obs['poses_x'][0]
         self.ego_pose[1] = self.obs['poses_y'][0]
@@ -326,6 +389,23 @@ class GymBridge(Node):
             self.opp_ego_odom_pub.publish(ego_odom)
             self.ego_opp_odom_pub.publish(opp_odom)
 
+        for e in self.extras:
+            odom = Odometry()
+            odom.header.stamp = ts
+            odom.header.frame_id = 'map'
+            odom.child_frame_id = e['ns'] + '/base_link'
+            odom.pose.pose.position.x = e['pose'][0]
+            odom.pose.pose.position.y = e['pose'][1]
+            q = euler.euler2quat(0., 0., e['pose'][2], axes='sxyz')
+            odom.pose.pose.orientation.x = q[1]
+            odom.pose.pose.orientation.y = q[2]
+            odom.pose.pose.orientation.z = q[3]
+            odom.pose.pose.orientation.w = q[0]
+            odom.twist.twist.linear.x = e['speed'][0]
+            odom.twist.twist.linear.y = e['speed'][1]
+            odom.twist.twist.angular.z = e['speed'][2]
+            e['odom_pub'].publish(odom)
+
     def _publish_transforms(self, ts):
         ego_t = Transform()
         ego_t.translation.x = self.ego_pose[0]
@@ -362,6 +442,20 @@ class GymBridge(Node):
             opp_ts.child_frame_id = self.opp_namespace + '/base_link'
             self.br.sendTransform(opp_ts)
 
+        for e in self.extras:
+            t = TransformStamped()
+            t.transform.translation.x = e['pose'][0]
+            t.transform.translation.y = e['pose'][1]
+            q = euler.euler2quat(0.0, 0.0, e['pose'][2], axes='sxyz')
+            t.transform.rotation.x = q[1]
+            t.transform.rotation.y = q[2]
+            t.transform.rotation.z = q[3]
+            t.transform.rotation.w = q[0]
+            t.header.stamp = ts
+            t.header.frame_id = 'map'
+            t.child_frame_id = e['ns'] + '/base_link'
+            self.br.sendTransform(t)
+
     def _publish_wheel_transforms(self, ts):
         ego_wheel_ts = TransformStamped()
         ego_wheel_quat = euler.euler2quat(0., 0., self.ego_steer, axes='sxyz')
@@ -392,6 +486,19 @@ class GymBridge(Node):
             opp_wheel_ts.child_frame_id = self.opp_namespace + '/front_right_wheel'
             self.br.sendTransform(opp_wheel_ts)
 
+        for e in self.extras:
+            w = TransformStamped()
+            q = euler.euler2quat(0., 0., e['steer'], axes='sxyz')
+            w.transform.rotation.x = q[1]
+            w.transform.rotation.y = q[2]
+            w.transform.rotation.z = q[3]
+            w.transform.rotation.w = q[0]
+            w.header.stamp = ts
+            for side in ('left', 'right'):
+                w.header.frame_id = e['ns'] + f'/front_{side}_hinge'
+                w.child_frame_id = e['ns'] + f'/front_{side}_wheel'
+                self.br.sendTransform(w)
+
     def _publish_laser_transforms(self, ts):
         ego_scan_ts = TransformStamped()
         ego_scan_ts.transform.translation.x = self.scan_distance_to_base_link
@@ -410,6 +517,15 @@ class GymBridge(Node):
             opp_scan_ts.header.frame_id = self.opp_namespace + '/base_link'
             opp_scan_ts.child_frame_id = self.opp_namespace + '/laser'
             self.br.sendTransform(opp_scan_ts)
+
+        for e in self.extras:
+            l = TransformStamped()
+            l.transform.translation.x = self.scan_distance_to_base_link
+            l.transform.rotation.w = 1.
+            l.header.stamp = ts
+            l.header.frame_id = e['ns'] + '/base_link'
+            l.child_frame_id = e['ns'] + '/laser'
+            self.br.sendTransform(l)
 
 def main(args=None):
     rclpy.init(args=args)

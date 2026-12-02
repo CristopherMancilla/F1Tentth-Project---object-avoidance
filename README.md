@@ -26,7 +26,7 @@ F1Tenth-Repository/                        # this repository = the colcon worksp
     ├── controllers/
     │   └── controllers/gap_node.py         # Follow the Gap controller (also pid, ttc, purepursuit, rrt, mpc nodes)
     ├── f1tenth_gym_ros/
-    │   ├── config/sim.yaml                 # simulator settings (map, start pose)
+    │   ├── config/sim*.yaml                # simulator settings: sim_partA.yaml (1 car), sim.yaml (2 cars), sim_4cars.yaml (4 cars)
     │   ├── f1tenth_gym_ros/lap_visualizer.py  # green start line + red trajectory in RViz
     │   ├── launch/gym_bridge_launch.py     # starts the simulator, RViz and lap_visualizer
     │   └── maps/Sepang_map.png / .yaml     # Sepang map
@@ -99,6 +99,14 @@ stheta: 0.0
 ```
 
 The launch file reads the **installed** copy of `sim.yaml`, so build again (step 5) after every change.
+
+There are three simulator configs in `src/f1tenth_gym_ros/config/`, selected with `config:=<file>` when launching (step 6):
+
+| Config | Map | Cars | Used in |
+|---|---|---|---|
+| `sim_partA.yaml` | `Sepang_map` (original) | 1 | Part A (this guide) |
+| `sim.yaml` (default) | `Sepang_obs_map` (5 obstacles) | 2 | [Part B](README_PartB.md) |
+| `sim_4cars.yaml` | `Sepang_obs_map` (5 obstacles) | 4 (cars 3 and 4 driven by `gap_node` through ROS remapping) | [Part B](README_PartB.md), "With four cars" |
 
 ## 5. Build (first time and after any change)
 
@@ -370,7 +378,7 @@ F1Tenth-Repository/                        # este repositorio = el workspace de 
     ├── controllers/
     │   └── controllers/gap_node.py         # controlador Follow the Gap (también nodos pid, ttc, purepursuit, rrt, mpc)
     ├── f1tenth_gym_ros/
-    │   ├── config/sim.yaml                 # configuración del simulador (mapa, pose inicial)
+    │   ├── config/sim*.yaml                # configuración del simulador: sim_partA.yaml (1 carro), sim.yaml (2), sim_4cars.yaml (4)
     │   ├── f1tenth_gym_ros/lap_visualizer.py  # línea de inicio verde + trayectoria roja en RViz
     │   ├── launch/gym_bridge_launch.py     # inicia el simulador, RViz y lap_visualizer
     │   └── maps/Sepang_map.png / .yaml     # mapa de Sepang
@@ -443,6 +451,14 @@ stheta: 0.0
 ```
 
 El launch lee la copia **instalada** de `sim.yaml`, así que vuelve a compilar (paso 5) después de cada cambio.
+
+Hay tres configuraciones del simulador en `src/f1tenth_gym_ros/config/`, que se eligen con `config:=<archivo>` al lanzar (paso 6):
+
+| Configuración | Mapa | Carros | Se usa en |
+|---|---|---|---|
+| `sim_partA.yaml` | `Sepang_map` (original) | 1 | Parte A (esta guía) |
+| `sim.yaml` (por defecto) | `Sepang_obs_map` (5 obstáculos) | 2 | [Parte B](README_PartB.md) |
+| `sim_4cars.yaml` | `Sepang_obs_map` (5 obstáculos) | 4 (los carros 3 y 4 los maneja `gap_node` mediante remapeo de ROS) | [Parte B](README_PartB.md), "Con cuatro carros" |
 
 ## 5. Compilar (la primera vez y después de cualquier cambio)
 
