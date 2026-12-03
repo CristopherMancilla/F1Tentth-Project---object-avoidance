@@ -217,9 +217,15 @@ class ReactiveFollowGap(Node):
         self.create_timer(0.1, self.pace_callback)
         self.create_timer(p('status_period'), self.status_callback)
 
+        # Name shown at the start of every terminal line, so the output of each
+        # car can be told apart. Default: node name without '_node' (car1_node -> car1).
+        self.declare_parameter('car_name', '')
+        name = self.get_parameter('car_name').value or self.get_name()
+        self.car = name[:-5] if name.endswith('_node') else name
+
         self.get_logger().info(
-            f'Follow the Gap ready: {self.target_laps} laps, target '
-            f'{self.target_lap_time:.0f} s per lap (max {self.max_lap_time:.0f} s).')
+            f'[{self.car}] Follow the Gap ready: {self.target_laps} laps, target lap time '
+            f'{self.target_lap_time:.0f} s (max lap time {self.max_lap_time:.0f} s).')
 
     # ---------------------------------------------------------------- time
     def now(self):
@@ -264,9 +270,10 @@ class ReactiveFollowGap(Node):
         }
         self.laps.append(lap)
         self.get_logger().info(
-            f"LAP {lap['lap']}/{self.target_laps}: {lap['time']:.2f} s | "
-            f"{lap['distance']:.1f} m | avg {lap['avg_speed']:.2f} m/s | "
-            f"max {lap['max_speed']:.2f} m/s | near-collisions {lap['near_collisions']}")
+            f"[{self.car}] LAP {lap['lap']}/{self.target_laps} DONE | "
+            f"lap time {lap['time']:.2f} s | lap distance {lap['distance']:.1f} m | "
+            f"avg speed {lap['avg_speed']:.2f} m/s | max speed {lap['max_speed']:.2f} m/s | "
+            f"near-collisions {lap['near_collisions']}")
 
         # Lap-to-lap pace correction and learned track length
         self.track_length = self.lap_distance
@@ -297,10 +304,10 @@ class ReactiveFollowGap(Node):
         if self.finished or self.lap_start is None:
             return
         self.get_logger().info(
-            f'[Lap {len(self.laps) + 1}/{self.target_laps}] '
-            f'lap {self.now() - self.lap_start:5.1f} s / {self.lap_distance:6.1f} m | '
-            f'total {self.now() - self.race_start:6.1f} s / {self.total_distance:7.1f} m | '
-            f'speed {self.current_speed:4.1f} m/s | cap {self.speed_cap:4.1f} m/s')
+            f'[{self.car}] [Lap {len(self.laps) + 1}/{self.target_laps}] '
+            f'lap time {self.now() - self.lap_start:5.1f} s | lap distance {self.lap_distance:6.1f} m | '
+            f'total time {self.now() - self.race_start:6.1f} s | total distance {self.total_distance:7.1f} m | '
+            f'speed {self.current_speed:4.1f} m/s | speed cap {self.speed_cap:4.1f} m/s')
 
     # --------------------------------------------------------------- report
     def print_summary(self):
@@ -317,9 +324,9 @@ class ReactiveFollowGap(Node):
         lines = [
             '',
             '=' * 78,
-            f'  RACE FINISHED: {len(self.laps)} laps',
+            f'  RACE FINISHED ({self.car}): {len(self.laps)} laps',
             '=' * 78,
-            f"  {'Lap':>3} | {'Time (s)':>8} | {'Dist (m)':>8} | {'Avg (m/s)':>9} | "
+            f"  {'Lap':>3} | {'Lap time (s)':>12} | {'Dist (m)':>8} | {'Avg (m/s)':>9} | "
             f"{'Max (m/s)':>9} | {'Near-coll':>9} | Status",
             '  ' + '-' * 74,
         ]
@@ -336,7 +343,7 @@ class ReactiveFollowGap(Node):
             elif lap is worst:
                 mark = '  <-- SLOWEST'
             lines.append(
-                f"  {lap['lap']:>3} | {lap['time']:8.2f} | {lap['distance']:8.1f} | "
+                f"  {lap['lap']:>3} | {lap['time']:12.2f} | {lap['distance']:8.1f} | "
                 f"{lap['avg_speed']:9.2f} | {lap['max_speed']:9.2f} | "
                 f"{lap['near_collisions']:>9} | {status}{mark}")
         lines += [
@@ -345,17 +352,17 @@ class ReactiveFollowGap(Node):
             f'  Total distance:      {total_dist:.1f} m ({total_dist / 1000.0:.3f} km)',
             f'  Average speed:       {total_dist / total_time:.2f} m/s',
             f"  Top speed:           {top_speed['max_speed']:.2f} m/s (lap {top_speed['lap']})",
-            f'  Average lap:         {times.mean():.2f} s (std dev {times.std():.2f} s) | '
+            f'  Average lap time:    {times.mean():.2f} s (std dev {times.std():.2f} s) | '
             f'average lap distance: {total_dist / n:.1f} m',
-            f'  Laps <= {self.target_lap_time:.0f} s: {n_target}/{n} | '
-            f'laps <= {self.max_lap_time:.0f} s: {n_max}/{n}',
+            f'  Laps with lap time <= {self.target_lap_time:.0f} s: {n_target}/{n} | '
+            f'<= {self.max_lap_time:.0f} s: {n_max}/{n}',
             f'  Near-collisions:     {total_near}',
             '  ' + '-' * 74,
-            f"  WINNING LAP (fastest):  lap {best['lap']} with {best['time']:.2f} s "
+            f"  WINNING LAP (fastest):  lap {best['lap']}, lap time {best['time']:.2f} s "
             f"({best['distance']:.1f} m, {best['avg_speed']:.2f} m/s average)",
-            f"  SLOWEST LAP (longest):  lap {worst['lap']} with {worst['time']:.2f} s "
+            f"  SLOWEST LAP (longest):  lap {worst['lap']}, lap time {worst['time']:.2f} s "
             f"({worst['distance']:.1f} m, {worst['avg_speed']:.2f} m/s average)",
-            f"  Difference slowest - fastest: {worst['time'] - best['time']:.2f} s",
+            f"  Lap time difference slowest - fastest: {worst['time'] - best['time']:.2f} s",
             '=' * 78,
         ]
         self.get_logger().info('\n'.join(lines))
@@ -367,7 +374,7 @@ class ReactiveFollowGap(Node):
         if r_min < self.collision_dist:
             if not self.in_collision and not self.finished:
                 self.lap_near_collisions += 1
-                self.get_logger().warn(f'Near-collision (min range {r_min:.2f} m)')
+                self.get_logger().warn(f'[{self.car}] Near-collision (min range {r_min:.2f} m)')
             self.in_collision = True
         else:
             self.in_collision = False

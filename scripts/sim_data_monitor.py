@@ -6,8 +6,10 @@ odometry), LiDAR summary (closest obstacle and free distance ahead) and the
 last command sent by the controller.
 
 Usage (with the simulator and gap_node running):
-    python3 scripts/sim_data_monitor.py
+    python3 scripts/sim_data_monitor.py                      # car 1
     python3 scripts/sim_data_monitor.py --period 0.5
+    python3 scripts/sim_data_monitor.py --name car3 \
+        --odom /car3/odom --scan /car3/scan --drive /car3/drive
 """
 import argparse
 import math
@@ -27,6 +29,7 @@ def yaw_from_quaternion(q):
 class SimDataMonitor(Node):
     def __init__(self, args):
         super().__init__('sim_data_monitor')
+        self.name = args.name
         self.odom = None
         self.scan = None
         self.drive = None
@@ -91,6 +94,7 @@ class SimDataMonitor(Node):
             cmd_steer = math.degrees(self.drive.drive.steering_angle)
 
         if self.rows % 20 == 0:
+            print(f"--- {self.name} ---")
             print(f"{'time':>6} {'lap':>3} | {'x':>7} {'y':>7} {'yaw':>6} | "
                   f"{'v_x':>5} {'v_y':>5} {'w_z':>6} | {'lidar_min':>9} {'@ang':>5} "
                   f"{'front':>6} | {'cmd_v':>5} {'steer':>6} | {'dist':>7}")
@@ -108,6 +112,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--period', type=float, default=1.0, help='seconds between rows')
+    parser.add_argument('--name', default='car1', help='car name shown in the header')
     parser.add_argument('--odom', default='/ego_racecar/odom')
     parser.add_argument('--scan', default='/scan')
     parser.add_argument('--drive', default='/drive')
