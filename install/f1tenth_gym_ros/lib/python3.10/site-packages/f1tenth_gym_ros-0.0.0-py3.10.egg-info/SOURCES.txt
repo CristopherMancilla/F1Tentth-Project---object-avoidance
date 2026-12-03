@@ -12,6 +12,7 @@ setup.py
 config/sim.yaml
 config/sim_4cars.yaml
 config/sim_partA.yaml
+config/sim_partA_4cars.yaml
 f1tenth_gym_ros/__init__.py
 f1tenth_gym_ros/gym_bridge.py
 f1tenth_gym_ros/lap_visualizer.py

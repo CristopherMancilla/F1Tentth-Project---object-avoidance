@@ -26,7 +26,7 @@ F1Tenth-Repository/                        # this repository = the colcon worksp
     ├── controllers/
     │   └── controllers/gap_node.py         # Follow the Gap controller (also pid, ttc, purepursuit, rrt, mpc nodes)
     ├── f1tenth_gym_ros/
-    │   ├── config/sim*.yaml                # simulator settings: sim_partA.yaml (1 car), sim.yaml (2 cars), sim_4cars.yaml (4 cars)
+    │   ├── config/sim*.yaml                # simulator settings: sim_partA.yaml (1 car), sim_partA_4cars.yaml (4 cars), sim.yaml (2 cars, obstacles), sim_4cars.yaml (4 cars, obstacles)
     │   ├── f1tenth_gym_ros/lap_visualizer.py  # green start line + red trajectory in RViz
     │   ├── launch/gym_bridge_launch.py     # starts the simulator, RViz and lap_visualizer
     │   └── maps/Sepang_map.png / .yaml     # Sepang map
@@ -105,6 +105,7 @@ There are three simulator configs in `src/f1tenth_gym_ros/config/`, selected wit
 | Config | Map | Cars | Used in |
 |---|---|---|---|
 | `sim_partA.yaml` | `Sepang_map` (original) | 1 | Part A (this guide) |
+| `sim_partA_4cars.yaml` | `Sepang_map` (original) | 4 (cars 3 and 4 driven by `gap_node` through ROS remapping) | Part A, section 10 |
 | `sim.yaml` (default) | `Sepang_obs_map` (5 obstacles) | 2 | [Part B](README_PartB.md) |
 | `sim_4cars.yaml` | `Sepang_obs_map` (5 obstacles) | 4 (cars 3 and 4 driven by `gap_node` through ROS remapping) | [Part B](README_PartB.md), "With four cars" |
 
@@ -118,6 +119,8 @@ source install/setup.bash
 ```
 
 To start from scratch: `rm -rf build install log` and build again.
+
+If the build finishes (`Summary: ... finished`) but the terminal does not return the prompt, colcon is stuck sending a desktop notification: press `Ctrl+C` and build with `colcon build --event-handlers desktop_notification-` from then on.
 
 ## 6. Launch the simulator (Terminal 1)
 
@@ -324,6 +327,92 @@ The recorded rosbag files, with the information of the simulation topics (LiDAR,
 
 After downloading, place each bag folder (with its `metadata.yaml` and data file) inside `bags/` and check it with `ros2 bag info bags/<folder>`.
 
+## 10. Four cars on the original map
+
+Part A can also run with **four cars** on the original Sepang map (no obstacles): car 1 drives as usual and cars 2, 3 and 4 are slower robots (2.3 m/s) that car 1 has to overtake. The four of them run the same `gap_node`; cars 3 and 4 are created only with **ROS remapping**, without changing the code. The setup is in its own config, `sim_partA_4cars.yaml`, so `sim_partA.yaml` (one car) is unchanged.
+
+![Original Sepang map with four cars at their start positions](docs/sepang_partA_four_cars.png)
+
+*Start positions, 5 m apart on the main straight. Bottom: close-up.*
+
+| Car | Start pose (x, y, θ) | Max speed | LiDAR | Odometry | Commands | Color in RViz (model / trajectory) |
+|---|---|---|---|---|---|---|
+| Car 1 | (0, 0, 0) | normal (`gap_node` defaults) | `/scan` | `/ego_racecar/odom` | `/drive` | blue / red |
+| Car 2 | (5, 0, 0) | 2.3 m/s | `/opp_scan` | `/opp_racecar/odom` | `/opp_drive` | orange / blue |
+| Car 3 | (10, 0.86, 0.086) | 2.3 m/s | `/car3/scan` | `/car3/odom` | `/car3/drive` | green / green |
+| Car 4 | (15, 1.29, 0.086) | 2.3 m/s | `/car4/scan` | `/car4/odom` | `/car4/drive` | purple / purple |
+
+**How the remapping works.** By default `gap_node` reads `/scan` and `/ego_racecar/odom` and publishes `/drive`. ROS remapping (`-r old:=new`) changes those names when the node starts: `-r /scan:=/car3/scan -r /ego_racecar/odom:=/car3/odom -r /drive:=/car3/drive` makes a copy of `gap_node` drive car 3, and `-r __node:=car3_node` gives it a unique node name. The simulator bridge (`gym_bridge`) supports up to 4 cars and publishes the topics and TF frames of cars 3 and 4 (`car3/base_link`, `car3/laser`, …). The bridge changes and the generic car model (`racecar.xacro`) are described in [README_PartB.md](README_PartB.md), section "With four cars".
+
+**Run it (5 terminals).** Build once (step 5); then in each terminal run `cd ~/F1Tenth-Repository && source /opt/ros/humble/setup.bash && source install/setup.bash`:
+
+```bash
+# Terminal 1: simulator, original map with four cars
+ros2 launch f1tenth_gym_ros gym_bridge_launch.py config:=sim_partA_4cars.yaml
+
+# Terminal 2: car 1 (normal speed)
+ros2 run controllers gap_node --ros-args -r __node:=car1_node
+
+# Terminal 3: car 2 (slow)
+ros2 run controllers gap_node --ros-args -r __node:=car2_node \
+  -p scan_topic:=/opp_scan -p odom_topic:=/opp_racecar/odom -p drive_topic:=/opp_drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+
+# Terminal 4: car 3 (slow, remapped to /car3/...)
+ros2 run controllers gap_node --ros-args -r __node:=car3_node \
+  -r /scan:=/car3/scan -r /ego_racecar/odom:=/car3/odom -r /drive:=/car3/drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+
+# Terminal 5: car 4 (slow, remapped to /car4/...)
+ros2 run controllers gap_node --ros-args -r __node:=car4_node \
+  -r /scan:=/car4/scan -r /ego_racecar/odom:=/car4/odom -r /drive:=/car4/drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+```
+
+With several cars, the simulator only advances when **all of them** receive commands, so start the four `gap_node` instances; until then the cars stay still. Car 1 prints the usual stopwatch and, after 10 laps, its summary; then stop every terminal with `Ctrl+C`. To record a rosbag of the four cars, add `/opp_scan /opp_racecar/odom /opp_drive /car3/scan /car3/odom /car3/drive /car4/scan /car4/odom /car4/drive` to the `ros2 bag record` command of section 9.
+
+### Results: four cars, 10 laps (Dec 3 2026)
+
+Full simulator test with `sim_partA_4cars.yaml`. The test ends when car 1 completes its 10 laps.
+
+| Car | Laps | Near-collisions | Contacts with walls | Average lap |
+|---|---|---|---|---|
+| Car 1 | **10/10** | **0** | **0** | 92.78 s |
+| Car 2 | 4 | 0 | 0 | 233.5 s |
+| Car 3 | 4 | 0 | 0 | 232.8 s |
+| Car 4 | 4 | 0 | 0 | 231.9 s |
+
+Contacts were checked by comparing each car's footprint with the map during the whole test. Car 1 overtook the slow cars without touching them. In lap 4 (185 s, 2.58 m/s average) it caught the group of slow cars where there was no room to pass, so it followed them at their speed instead of forcing the overtake; the other laps took 79.6–90.1 s.
+
+Summary printed by `gap_node` (car 1) at the end:
+
+```
+  Lap | Time (s) | Dist (m) | Avg (m/s) | Max (m/s) | Near-coll | Status
+  --------------------------------------------------------------------------
+    1 |    84.88 |    476.3 |      5.61 |      8.74 |         0 | TOO SLOW
+    2 |    80.39 |    477.6 |      5.94 |      8.71 |         0 | TOO SLOW
+    3 |    79.57 |    476.4 |      5.99 |      8.66 |         0 | TOO SLOW  <-- FASTEST
+    4 |   185.00 |    477.3 |      2.58 |      9.02 |         0 | TOO SLOW  <-- SLOWEST
+    5 |    84.77 |    476.0 |      5.62 |      9.00 |         0 | TOO SLOW
+    6 |    79.83 |    475.5 |      5.96 |      9.04 |         0 | TOO SLOW
+    7 |    83.25 |    476.1 |      5.72 |      9.00 |         0 | TOO SLOW
+    8 |    79.62 |    475.8 |      5.98 |      9.02 |         0 | TOO SLOW
+    9 |    80.35 |    476.0 |      5.92 |      9.04 |         0 | TOO SLOW
+   10 |    90.11 |    476.7 |      5.29 |      9.01 |         0 | TOO SLOW
+  --------------------------------------------------------------------------
+  Total time:          927.77 s (15.46 min)
+  Total distance:      4763.6 m (4.764 km)
+  Average speed:       5.13 m/s
+  Top speed:           9.04 m/s (lap 6)
+  Average lap:         92.78 s (std dev 30.91 s) | average lap distance: 476.4 m
+  Laps <= 60 s: 0/10 | laps <= 75 s: 0/10
+  Near-collisions:     0
+  --------------------------------------------------------------------------
+  WINNING LAP (fastest):  lap 3 with 79.57 s (476.4 m, 5.99 m/s average)
+  SLOWEST LAP (longest):  lap 4 with 185.00 s (477.3 m, 2.58 m/s average)
+  Difference slowest - fastest: 105.43 s
+```
+
 ## Topics
 
 | Topic | Node | Direction | Type |
@@ -343,6 +432,10 @@ After downloading, place each bag folder (with its `metadata.yaml` and data file
 | `ModuleNotFoundError: f110_gym` | install the gym again: `cd ~/f1tenth_gym && pip3 install -e .` |
 | Missing ROS packages when launching | run the `rosdep install` command of step 3 again |
 | RViz closes right after opening | try software rendering: `export LIBGL_ALWAYS_SOFTWARE=1` before launching |
+| RViz does not open: `Authorization required` / `could not connect to display` | the container has no permission to draw on your screen (it happens after restarting the computer or logging in again). On the host, outside the container, run `xhost +SI:localuser:$(whoami)` and launch the simulator again |
+| `colcon build` finishes but the terminal never returns the prompt | colcon hangs sending a desktop notification; build with `colcon build --event-handlers desktop_notification-` (the build itself is already done) |
+| With four cars, none of them moves | the simulator waits for commands from **all four** cars: check that `car1_node` … `car4_node` are running (`ros2 node list`) |
+| Car 3 or 4 does not move but the others do | check the remapping: `ros2 node info /car3_node` must show `/car3/scan`, `/car3/odom` and `/car3/drive` |
 | `libGL error` / `MESA` messages | no GPU access (e.g. inside a container); RViz still works with software rendering |
 | The car does not move or stays stuck in a wall | it was not on the start line; reset it with **2D Pose Estimate** and run `gap_node` again |
 | Laps are not counted | the car must cross the green line in the driving direction (+x) |
@@ -378,7 +471,7 @@ F1Tenth-Repository/                        # este repositorio = el workspace de 
     ├── controllers/
     │   └── controllers/gap_node.py         # controlador Follow the Gap (también nodos pid, ttc, purepursuit, rrt, mpc)
     ├── f1tenth_gym_ros/
-    │   ├── config/sim*.yaml                # configuración del simulador: sim_partA.yaml (1 carro), sim.yaml (2), sim_4cars.yaml (4)
+    │   ├── config/sim*.yaml                # configuración del simulador: sim_partA.yaml (1 carro), sim_partA_4cars.yaml (4), sim.yaml (2, obstáculos), sim_4cars.yaml (4, obstáculos)
     │   ├── f1tenth_gym_ros/lap_visualizer.py  # línea de inicio verde + trayectoria roja en RViz
     │   ├── launch/gym_bridge_launch.py     # inicia el simulador, RViz y lap_visualizer
     │   └── maps/Sepang_map.png / .yaml     # mapa de Sepang
@@ -457,6 +550,7 @@ Hay tres configuraciones del simulador en `src/f1tenth_gym_ros/config/`, que se 
 | Configuración | Mapa | Carros | Se usa en |
 |---|---|---|---|
 | `sim_partA.yaml` | `Sepang_map` (original) | 1 | Parte A (esta guía) |
+| `sim_partA_4cars.yaml` | `Sepang_map` (original) | 4 (los carros 3 y 4 los maneja `gap_node` mediante remapeo de ROS) | Parte A, sección 10 |
 | `sim.yaml` (por defecto) | `Sepang_obs_map` (5 obstáculos) | 2 | [Parte B](README_PartB.md) |
 | `sim_4cars.yaml` | `Sepang_obs_map` (5 obstáculos) | 4 (los carros 3 y 4 los maneja `gap_node` mediante remapeo de ROS) | [Parte B](README_PartB.md), "Con cuatro carros" |
 
@@ -470,6 +564,8 @@ source install/setup.bash
 ```
 
 Para empezar de cero: `rm -rf build install log` y compila de nuevo.
+
+Si la compilación termina (`Summary: ... finished`) pero la terminal no devuelve el prompt, colcon se quedó enviando una notificación de escritorio: presiona `Ctrl+C` y compila con `colcon build --event-handlers desktop_notification-` desde entonces.
 
 ## 6. Lanzar el simulador (Terminal 1)
 
@@ -676,6 +772,92 @@ Los archivos rosbag grabados, con la información de los tópicos de la simulaci
 
 Después de descargarlos, coloca cada carpeta del bag (con su `metadata.yaml` y su archivo de datos) dentro de `bags/` y revísala con `ros2 bag info bags/<carpeta>`.
 
+## 10. Cuatro carros en el mapa original
+
+La Parte A también puede correr con **cuatro carros** en el mapa original de Sepang (sin obstáculos): el carro 1 maneja como siempre y los carros 2, 3 y 4 son robots más lentos (2.3 m/s) que el carro 1 tiene que adelantar. Los cuatro usan el mismo `gap_node`; los carros 3 y 4 se crean solo con **remapeo de ROS**, sin cambiar el código. La configuración está en su propio archivo, `sim_partA_4cars.yaml`, así que `sim_partA.yaml` (un carro) no cambia.
+
+![Mapa original de Sepang con cuatro carros en su posición inicial](docs/sepang_partA_four_cars.png)
+
+*Posiciones iniciales, separadas 5 m en la recta principal. Abajo: detalle.*
+
+| Carro | Pose inicial (x, y, θ) | Velocidad máxima | LiDAR | Odometría | Comandos | Color en RViz (modelo / trayectoria) |
+|---|---|---|---|---|---|---|
+| Carro 1 | (0, 0, 0) | normal (valores por defecto de `gap_node`) | `/scan` | `/ego_racecar/odom` | `/drive` | azul / rojo |
+| Carro 2 | (5, 0, 0) | 2.3 m/s | `/opp_scan` | `/opp_racecar/odom` | `/opp_drive` | naranja / azul |
+| Carro 3 | (10, 0.86, 0.086) | 2.3 m/s | `/car3/scan` | `/car3/odom` | `/car3/drive` | verde / verde |
+| Carro 4 | (15, 1.29, 0.086) | 2.3 m/s | `/car4/scan` | `/car4/odom` | `/car4/drive` | morado / morado |
+
+**Cómo funciona el remapeo.** Por defecto `gap_node` lee `/scan` y `/ego_racecar/odom` y publica en `/drive`. El remapeo de ROS (`-r viejo:=nuevo`) cambia esos nombres al iniciar el nodo: `-r /scan:=/car3/scan -r /ego_racecar/odom:=/car3/odom -r /drive:=/car3/drive` hace que una copia de `gap_node` maneje el carro 3, y `-r __node:=car3_node` le da un nombre de nodo único. El puente del simulador (`gym_bridge`) soporta hasta 4 carros y publica los tópicos y marcos TF de los carros 3 y 4 (`car3/base_link`, `car3/laser`, …). Los cambios del puente y el modelo genérico de carro (`racecar.xacro`) se describen en [README_PartB.md](README_PartB.md), sección "Con cuatro carros".
+
+**Correrlo (5 terminales).** Compila una vez (paso 5); luego, en cada terminal ejecuta `cd ~/F1Tenth-Repository && source /opt/ros/humble/setup.bash && source install/setup.bash`:
+
+```bash
+# Terminal 1: simulador, mapa original con cuatro carros
+ros2 launch f1tenth_gym_ros gym_bridge_launch.py config:=sim_partA_4cars.yaml
+
+# Terminal 2: carro 1 (velocidad normal)
+ros2 run controllers gap_node --ros-args -r __node:=car1_node
+
+# Terminal 3: carro 2 (lento)
+ros2 run controllers gap_node --ros-args -r __node:=car2_node \
+  -p scan_topic:=/opp_scan -p odom_topic:=/opp_racecar/odom -p drive_topic:=/opp_drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+
+# Terminal 4: carro 3 (lento, remapeado a /car3/...)
+ros2 run controllers gap_node --ros-args -r __node:=car3_node \
+  -r /scan:=/car3/scan -r /ego_racecar/odom:=/car3/odom -r /drive:=/car3/drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+
+# Terminal 5: carro 4 (lento, remapeado a /car4/...)
+ros2 run controllers gap_node --ros-args -r __node:=car4_node \
+  -r /scan:=/car4/scan -r /ego_racecar/odom:=/car4/odom -r /drive:=/car4/drive \
+  -p v_max:=2.3 -p v_min:=1.5 -p pace_initial_cap:=2.3
+```
+
+Con varios carros, el simulador solo avanza cuando **todos** reciben comandos, así que hay que iniciar los cuatro `gap_node`; mientras tanto los carros se quedan quietos. El carro 1 muestra el cronómetro de siempre y, tras 10 vueltas, su resumen; luego detén todas las terminales con `Ctrl+C`. Para grabar un rosbag de los cuatro carros, agrega `/opp_scan /opp_racecar/odom /opp_drive /car3/scan /car3/odom /car3/drive /car4/scan /car4/odom /car4/drive` al comando `ros2 bag record` de la sección 9.
+
+### Resultados: cuatro carros, 10 vueltas (3-dic-2026)
+
+Prueba completa en el simulador con `sim_partA_4cars.yaml`. La prueba termina cuando el carro 1 completa sus 10 vueltas.
+
+| Carro | Vueltas | Casi-colisiones | Contactos con paredes | Vuelta promedio |
+|---|---|---|---|---|
+| Carro 1 | **10/10** | **0** | **0** | 92.78 s |
+| Carro 2 | 4 | 0 | 0 | 233.5 s |
+| Carro 3 | 4 | 0 | 0 | 232.8 s |
+| Carro 4 | 4 | 0 | 0 | 231.9 s |
+
+Los contactos se verificaron comparando la huella de cada carro con el mapa durante toda la prueba. El carro 1 adelantó a los carros lentos sin tocarlos. En la vuelta 4 (185 s, 2.58 m/s de promedio) alcanzó al grupo de carros lentos donde no había espacio para pasar, así que los siguió a su velocidad en lugar de forzar el adelantamiento; las demás vueltas duraron entre 79.6 y 90.1 s.
+
+Resumen impreso por `gap_node` (carro 1) al terminar:
+
+```
+  Lap | Time (s) | Dist (m) | Avg (m/s) | Max (m/s) | Near-coll | Status
+  --------------------------------------------------------------------------
+    1 |    84.88 |    476.3 |      5.61 |      8.74 |         0 | TOO SLOW
+    2 |    80.39 |    477.6 |      5.94 |      8.71 |         0 | TOO SLOW
+    3 |    79.57 |    476.4 |      5.99 |      8.66 |         0 | TOO SLOW  <-- FASTEST
+    4 |   185.00 |    477.3 |      2.58 |      9.02 |         0 | TOO SLOW  <-- SLOWEST
+    5 |    84.77 |    476.0 |      5.62 |      9.00 |         0 | TOO SLOW
+    6 |    79.83 |    475.5 |      5.96 |      9.04 |         0 | TOO SLOW
+    7 |    83.25 |    476.1 |      5.72 |      9.00 |         0 | TOO SLOW
+    8 |    79.62 |    475.8 |      5.98 |      9.02 |         0 | TOO SLOW
+    9 |    80.35 |    476.0 |      5.92 |      9.04 |         0 | TOO SLOW
+   10 |    90.11 |    476.7 |      5.29 |      9.01 |         0 | TOO SLOW
+  --------------------------------------------------------------------------
+  Total time:          927.77 s (15.46 min)
+  Total distance:      4763.6 m (4.764 km)
+  Average speed:       5.13 m/s
+  Top speed:           9.04 m/s (lap 6)
+  Average lap:         92.78 s (std dev 30.91 s) | average lap distance: 476.4 m
+  Laps <= 60 s: 0/10 | laps <= 75 s: 0/10
+  Near-collisions:     0
+  --------------------------------------------------------------------------
+  WINNING LAP (fastest):  lap 3 with 79.57 s (476.4 m, 5.99 m/s average)
+  SLOWEST LAP (longest):  lap 4 with 185.00 s (477.3 m, 2.58 m/s average)
+  Difference slowest - fastest: 105.43 s
+```
+
 ## Tópicos
 
 | Tópico | Nodo | Dirección | Tipo |
@@ -695,6 +877,10 @@ Después de descargarlos, coloca cada carpeta del bag (con su `metadata.yaml` y 
 | `ModuleNotFoundError: f110_gym` | instala de nuevo el gym: `cd ~/f1tenth_gym && pip3 install -e .` |
 | Faltan paquetes de ROS al lanzar | ejecuta otra vez el `rosdep install` del paso 3 |
 | RViz se cierra al abrir | prueba renderizado por software: `export LIBGL_ALWAYS_SOFTWARE=1` antes de lanzar |
+| RViz no abre: `Authorization required` / `could not connect to display` | el contenedor no tiene permiso para dibujar en tu pantalla (pasa al reiniciar la computadora o volver a iniciar sesión). En el host, fuera del contenedor, ejecuta `xhost +SI:localuser:$(whoami)` y vuelve a lanzar el simulador |
+| `colcon build` termina pero la terminal no devuelve el prompt | colcon se queda esperando al enviar una notificación de escritorio; compila con `colcon build --event-handlers desktop_notification-` (la compilación ya terminó) |
+| Con cuatro carros, ninguno se mueve | el simulador espera comandos de **los cuatro** carros: revisa que estén corriendo `car1_node` … `car4_node` (`ros2 node list`) |
+| El carro 3 o 4 no se mueve pero los demás sí | revisa el remapeo: `ros2 node info /car3_node` debe mostrar `/car3/scan`, `/car3/odom` y `/car3/drive` |
 | Mensajes `libGL error` / `MESA` | no hay acceso a la GPU (por ejemplo, dentro de un contenedor); RViz funciona igual con renderizado por software |
 | El carro no se mueve o queda atascado en una pared | no estaba en la línea de inicio; reinícialo con **2D Pose Estimate** y vuelve a ejecutar `gap_node` |
 | No se cuentan las vueltas | el carro debe cruzar la línea verde en el sentido de la marcha (+x) |
