@@ -995,5 +995,5 @@ El estado `TOO SLOW` solo indica que las vueltas pasan de 75 s; no está relacio
 
 ## Videos
 
-- Video de la simulación de la Parte B, cuatro carros en el mapa con obstáculos: <https://youtu.be/hE7hpjz9QAI> (ver minuto 0:00)
+- Video de la simulación de la Parte B, cuatro carros en el mapa con obstáculos: <https://youtu.be/hE7hpjz9QAI> (check minute 0:00)
 - Video anterior de la Parte B, dos carros: <https://youtu.be/u4fPRraASSs>
