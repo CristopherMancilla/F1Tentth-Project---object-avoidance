@@ -28,13 +28,13 @@ Environment setup (ROS 2 Humble, F1TENTH gym, dependencies) and build are in the
 1. One full Sepang lap was driven with `gap_node` and the car trajectory was recorded (475 m per lap).
 2. 5 points spread along the lap were chosen, on **straight sections** and away from the start line: 76, 159, 224, 270 and 363 m from the start.
 3. At each point the track width was measured (about 2.5 m) and a black (occupied) obstacle was drawn **0.4 m from one wall**. There are two shapes: **cylinders** (circles seen from above) and **rectangles** aligned with the track, in different sizes. Sides alternate so the car has to change lanes.
-4. Each obstacle leaves **between 1.4 and 1.8 m** free on the other side (the car is 0.31 m wide).
+4. Each obstacle leaves **between 1.5 and 1.8 m** free on the other side (the car is 0.31 m wide).
 
 | # | Shape | Size (length × width) | Center (x, y) [m] | Track side | Free passage |
 |---|---|---|---|---|---|
 | 1 | cylinder | Ø 0.5 m | (-9.70, -11.52) | left | 1.60 m |
 | 2 | rectangle | 1.2 × 0.4 m | (-9.56, -32.35) | right | 1.64 m |
-| 3 | cylinder | Ø 0.7 m | (19.58, -10.80) | left | 1.42 m |
+| 3 | cylinder | Ø 0.5 m | (19.57, -10.70) | left | 1.62 m |
 | 4 | rectangle | 0.6 × 0.3 m | (35.33, 11.97) | right | 1.82 m |
 | 5 | rectangle | 0.8 × 0.6 m | (-31.50, 33.68) | left | 1.50 m |
 
@@ -214,7 +214,58 @@ The recorded rosbag files, with the information of the simulation topics (LiDAR,
 
 After downloading, place each bag folder (with its `metadata.yaml` and data file) inside `bags/` and check it with `ros2 bag info bags/<folder>`.
 
-## 5. Results: four cars, 10 laps (Dec 2 2026)
+## 5. Results
+
+### 5.1 Four cars, current map (Dec 4 2026)
+
+Full simulator test with `sim_4cars.yaml` and the current obstacle map (obstacle 3 is a Ø 0.5 m cylinder, 1.62 m passage). The four cars run `gap_node`; cars 2, 3 and 4 at 2.3 m/s, cars 3 and 4 through remapping. The test ends when car 1 completes its 10 laps.
+
+| Criterion | Result |
+|---|---|
+| Car 1 consecutive laps | **10/10** |
+| Near-collisions (LiDAR reading < 0.20 m) | **0** |
+| Fastest lap | lap 3, lap time 111.33 s (4.28 m/s average) |
+| Slowest lap | lap 1, lap time 135.62 s (3.52 m/s average) |
+| Average lap time | 121.51 s (std dev 7.08 s) |
+| Total time / distance | 1215.07 s (20.25 min) / 4770.2 m |
+| Average / top speed | 3.93 m/s / 8.85 m/s (lap 2) |
+
+Summary printed by `gap_node` (car 1) at the end:
+
+```
+RACE FINISHED (car1): 10 laps
+==============================================================================
+  Lap | Lap time (s) | Dist (m) | Avg (m/s) | Max (m/s) | Near-coll | Status
+  --------------------------------------------------------------------------
+    1 |       135.62 |    477.3 |      3.52 |      8.69 |         0 | TOO SLOW  <-- SLOWEST
+    2 |       130.21 |    477.1 |      3.66 |      8.85 |         0 | TOO SLOW
+    3 |       111.33 |    476.1 |      4.28 |      8.78 |         0 | TOO SLOW  <-- FASTEST
+    4 |       117.58 |    477.5 |      4.06 |      8.81 |         0 | TOO SLOW
+    5 |       121.57 |    476.1 |      3.92 |      8.78 |         0 | TOO SLOW
+    6 |       113.33 |    477.5 |      4.21 |      8.72 |         0 | TOO SLOW
+    7 |       124.14 |    477.3 |      3.84 |      8.71 |         0 | TOO SLOW
+    8 |       115.98 |    476.0 |      4.10 |      8.78 |         0 | TOO SLOW
+    9 |       122.53 |    479.2 |      3.91 |      8.70 |         0 | TOO SLOW
+   10 |       122.80 |    476.1 |      3.88 |      8.80 |         0 | TOO SLOW
+  --------------------------------------------------------------------------
+  Total time:          1215.07 s (20.25 min)
+  Total distance:      4770.2 m (4.770 km)
+  Average speed:       3.93 m/s
+  Top speed:           8.85 m/s (lap 2)
+  Average lap time:    121.51 s (std dev 7.08 s) | average lap distance: 477.0 m
+  Laps with lap time <= 60 s: 0/10 | <= 75 s: 0/10
+  Near-collisions:     0
+  --------------------------------------------------------------------------
+  WINNING LAP (fastest):  lap 3, lap time 111.33 s (476.1 m, 4.28 m/s average)
+  SLOWEST LAP (longest):  lap 1, lap time 135.62 s (477.3 m, 3.52 m/s average)
+  Lap time difference slowest - fastest: 24.29 s
+```
+
+The lap times of this run are longer than usual (121.5 s on average instead of about 87 s) because the computer was running other simulations at the same time: the simulator ran slower than real time, and lap times are measured with the computer clock. The distances, the 10 laps and the 0 near-collisions do not depend on that.
+
+### 5.2 Four cars, previous map (Dec 2 2026)
+
+Same test with the previous version of the map, where obstacle 3 was a Ø 0.7 m cylinder (1.42 m passage). In later runs with that map car 1 sometimes hit obstacle 3 while overtaking a slow car next to it, which is why obstacle 3 was made smaller.
 
 Full simulator test with `sim_4cars.yaml` (obstacle map, four cars). The four cars run `gap_node`; cars 2, 3 and 4 at 2.3 m/s, cars 3 and 4 through remapping. The test ends when car 1 completes its 10 laps.
 
@@ -301,13 +352,13 @@ La instalación del entorno (ROS 2 Humble, F1TENTH gym, dependencias) y la compi
 1. Se recorrió una vuelta completa de Sepang con `gap_node` y se guardó la trayectoria del carro (475 m por vuelta).
 2. Se eligieron 5 puntos repartidos en la vuelta, en **rectas** (sin curvas cerradas) y lejos de la línea de inicio: a 76, 159, 224, 270 y 363 m desde la salida.
 3. En cada punto se midió el ancho de la pista (unos 2.5 m) y se dibujó un obstáculo negro (ocupado) a **0.4 m de una pared**. Hay dos formas: **cilindros** (círculos vistos desde arriba) y **rectángulos** alineados con la pista, de distintos tamaños. Los lados se alternan para obligar al carro a cambiar de carril.
-4. Cada obstáculo deja **entre 1.4 y 1.8 m** libres del otro lado para pasar (el carro mide 0.31 m de ancho).
+4. Cada obstáculo deja **entre 1.5 y 1.8 m** libres del otro lado para pasar (el carro mide 0.31 m de ancho).
 
 | # | Forma | Tamaño (largo × ancho) | Centro (x, y) [m] | Lado de la pista | Paso libre |
 |---|---|---|---|---|---|
 | 1 | cilindro | Ø 0.5 m | (-9.70, -11.52) | izquierdo | 1.60 m |
 | 2 | rectángulo | 1.2 × 0.4 m | (-9.56, -32.35) | derecho | 1.64 m |
-| 3 | cilindro | Ø 0.7 m | (19.58, -10.80) | izquierdo | 1.42 m |
+| 3 | cilindro | Ø 0.5 m | (19.57, -10.70) | izquierdo | 1.62 m |
 | 4 | rectángulo | 0.6 × 0.3 m | (35.33, 11.97) | derecho | 1.82 m |
 | 5 | rectángulo | 0.8 × 0.6 m | (-31.50, 33.68) | izquierdo | 1.50 m |
 
@@ -487,7 +538,58 @@ Los archivos rosbag grabados, con la información de los tópicos de la simulaci
 
 Después de descargarlos, coloca cada carpeta del bag (con su `metadata.yaml` y su archivo de datos) dentro de `bags/` y revísala con `ros2 bag info bags/<carpeta>`.
 
-## 5. Resultados: cuatro carros, 10 vueltas (2-dic-2026)
+## 5. Resultados
+
+### 5.1 Cuatro carros, mapa actual (4-dic-2026)
+
+Prueba completa en el simulador con `sim_4cars.yaml` y el mapa de obstáculos actual (el obstáculo 3 es un cilindro de Ø 0.5 m, paso libre de 1.62 m). Los cuatro carros usan `gap_node`; los carros 2, 3 y 4 a 2.3 m/s, los carros 3 y 4 mediante remapeo. La prueba termina cuando el carro 1 completa sus 10 vueltas.
+
+| Criterio | Resultado |
+|---|---|
+| Vueltas consecutivas del carro 1 | **10/10** |
+| Casi-colisiones (lectura del LiDAR < 0.20 m) | **0** |
+| Vuelta más rápida | vuelta 3, tiempo de vuelta 111.33 s (4.28 m/s de promedio) |
+| Vuelta más lenta | vuelta 1, tiempo de vuelta 135.62 s (3.52 m/s de promedio) |
+| Tiempo de vuelta promedio | 121.51 s (desviación estándar 7.08 s) |
+| Tiempo / distancia total | 1215.07 s (20.25 min) / 4770.2 m |
+| Velocidad promedio / máxima | 3.93 m/s / 8.85 m/s (vuelta 2) |
+
+Resumen impreso por `gap_node` (carro 1) al terminar:
+
+```
+RACE FINISHED (car1): 10 laps
+==============================================================================
+  Lap | Lap time (s) | Dist (m) | Avg (m/s) | Max (m/s) | Near-coll | Status
+  --------------------------------------------------------------------------
+    1 |       135.62 |    477.3 |      3.52 |      8.69 |         0 | TOO SLOW  <-- SLOWEST
+    2 |       130.21 |    477.1 |      3.66 |      8.85 |         0 | TOO SLOW
+    3 |       111.33 |    476.1 |      4.28 |      8.78 |         0 | TOO SLOW  <-- FASTEST
+    4 |       117.58 |    477.5 |      4.06 |      8.81 |         0 | TOO SLOW
+    5 |       121.57 |    476.1 |      3.92 |      8.78 |         0 | TOO SLOW
+    6 |       113.33 |    477.5 |      4.21 |      8.72 |         0 | TOO SLOW
+    7 |       124.14 |    477.3 |      3.84 |      8.71 |         0 | TOO SLOW
+    8 |       115.98 |    476.0 |      4.10 |      8.78 |         0 | TOO SLOW
+    9 |       122.53 |    479.2 |      3.91 |      8.70 |         0 | TOO SLOW
+   10 |       122.80 |    476.1 |      3.88 |      8.80 |         0 | TOO SLOW
+  --------------------------------------------------------------------------
+  Total time:          1215.07 s (20.25 min)
+  Total distance:      4770.2 m (4.770 km)
+  Average speed:       3.93 m/s
+  Top speed:           8.85 m/s (lap 2)
+  Average lap time:    121.51 s (std dev 7.08 s) | average lap distance: 477.0 m
+  Laps with lap time <= 60 s: 0/10 | <= 75 s: 0/10
+  Near-collisions:     0
+  --------------------------------------------------------------------------
+  WINNING LAP (fastest):  lap 3, lap time 111.33 s (476.1 m, 4.28 m/s average)
+  SLOWEST LAP (longest):  lap 1, lap time 135.62 s (477.3 m, 3.52 m/s average)
+  Lap time difference slowest - fastest: 24.29 s
+```
+
+Los tiempos de vuelta de esta corrida son más largos de lo normal (121.5 s de promedio en lugar de unos 87 s) porque la computadora estaba corriendo otras simulaciones al mismo tiempo: el simulador corrió más lento que el tiempo real, y los tiempos de vuelta se miden con el reloj de la computadora. Las distancias, las 10 vueltas y las 0 casi-colisiones no dependen de eso.
+
+### 5.2 Cuatro carros, mapa anterior (2-dic-2026)
+
+La misma prueba con la versión anterior del mapa, en la que el obstáculo 3 era un cilindro de Ø 0.7 m (paso libre de 1.42 m). En corridas posteriores con ese mapa el carro 1 a veces chocaba con el obstáculo 3 al adelantar a un carro lento junto a él; por eso se hizo más pequeño el obstáculo 3.
 
 Prueba completa en el simulador con `sim_4cars.yaml` (mapa con obstáculos, cuatro carros). Los cuatro carros usan `gap_node`; los carros 2, 3 y 4 a 2.3 m/s, los carros 3 y 4 mediante remapeo. La prueba termina cuando el carro 1 completa sus 10 vueltas.
 

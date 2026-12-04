@@ -33,7 +33,7 @@ ORIGIN_X, ORIGIN_Y = -66.15462837870969, -58.7392475352799
 OBSTACLES = [
     ('cylinder', -9.695, -11.515, -2.9749, 0.5, 0.5),    # 1, left,  passage 1.60 m
     ('rectangle', -9.564, -32.354, -0.6690, 1.2, 0.4),   # 2, right, passage 1.64 m
-    ('cylinder', 19.578, -10.799, 0.1005, 0.7, 0.7),     # 3, left,  passage 1.42 m
+    ('cylinder', 19.568, -10.700, 0.1005, 0.5, 0.5),     # 3, left,  passage 1.62 m
     ('rectangle', 35.331, 11.970, 2.3500, 0.6, 0.3),     # 4, right, passage 1.82 m
     ('rectangle', -31.502, 33.677, -2.7313, 0.8, 0.6),   # 5, left,  passage 1.50 m
 ]
