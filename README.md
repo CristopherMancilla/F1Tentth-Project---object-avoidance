@@ -359,7 +359,56 @@ python3 scripts/sim_data_monitor.py --name car4 --odom /car4/odom --scan /car4/s
 
 Use `--period 0.5` for two rows per second; stop a monitor with `Ctrl+C`.
 
-## 8. Results: four cars, 10 laps (Dec 3 2026)
+## 8. Results
+
+### 8.1 Four cars, 10 laps (Dec 4 2026)
+
+Full simulator test with `sim_partA_4cars.yaml` (original map, four cars) and the current `gap_node`. The test ends when car 1 completes its 10 laps.
+
+| Car | Laps | Near-collisions | Contacts with walls | Average lap time |
+|---|---|---|---|---|
+| Car 1 | **10/10** | **0** | **0** | 103.19 s |
+| Car 2 | 3 | 0 | 0 | 268.0 s |
+| Car 3 | 3 | 0 | 0 | 266.5 s |
+| Car 4 | 3 | 0 | 0 | 265.1 s |
+
+Car 1: fastest lap 10 (lap time 88.83 s), slowest lap 5 (lap time 121.96 s), total time 1031.94 s and 4773.9 m, average speed 4.63 m/s, top speed 8.83 m/s. Contacts were checked by comparing each car's footprint with the map during the whole test.
+
+Summary printed by `gap_node` (car 1) at the end:
+
+```
+  RACE FINISHED (car1): 10 laps
+==============================================================================
+  Lap | Lap time (s) | Dist (m) | Avg (m/s) | Max (m/s) | Near-coll | Status
+  --------------------------------------------------------------------------
+    1 |       101.97 |    476.6 |      4.67 |      8.71 |         0 | TOO SLOW
+    2 |        99.09 |    477.3 |      4.82 |      8.75 |         0 | TOO SLOW
+    3 |        95.77 |    476.5 |      4.98 |      8.62 |         0 | TOO SLOW
+    4 |       109.41 |    479.5 |      4.38 |      8.74 |         0 | TOO SLOW
+    5 |       121.96 |    476.6 |      3.91 |      8.78 |         0 | TOO SLOW  <-- SLOWEST
+    6 |       112.41 |    476.7 |      4.24 |      8.80 |         0 | TOO SLOW
+    7 |       100.50 |    477.8 |      4.75 |      8.73 |         0 | TOO SLOW
+    8 |        97.35 |    476.4 |      4.89 |      8.77 |         0 | TOO SLOW
+    9 |       104.66 |    477.1 |      4.56 |      8.83 |         0 | TOO SLOW
+   10 |        88.83 |    479.3 |      5.40 |      8.73 |         0 | TOO SLOW  <-- FASTEST
+  --------------------------------------------------------------------------
+  Total time:          1031.94 s (17.20 min)
+  Total distance:      4773.9 m (4.774 km)
+  Average speed:       4.63 m/s
+  Top speed:           8.83 m/s (lap 9)
+  Average lap time:    103.19 s (std dev 8.94 s) | average lap distance: 477.4 m
+  Laps with lap time <= 60 s: 0/10 | <= 75 s: 0/10
+  Near-collisions:     0
+  --------------------------------------------------------------------------
+  WINNING LAP (fastest):  lap 10, lap time 88.83 s (479.3 m, 5.40 m/s average)
+  SLOWEST LAP (longest):  lap 5, lap time 121.96 s (476.6 m, 3.91 m/s average)
+  Lap time difference slowest - fastest: 33.13 s
+==============================================================================
+```
+
+The lap times of this run are longer than the real driving pace: RViz draws the four trajectories without a GPU and, as the lines grow, it uses most of the CPU, so the simulator runs slower than real time (the slow cars, at a constant 2.3 m/s, took about 265 s per lap instead of about 210 s). Lap times are measured with the computer clock, so they grow with it; the laps, the distances and the 0 near-collisions do not depend on it.
+
+### 8.2 Previous run (Dec 3 2026)
 
 Full simulator test with `sim_partA_4cars.yaml`. The test ends when car 1 completes its 10 laps.
 
@@ -853,7 +902,56 @@ python3 scripts/sim_data_monitor.py --name car4 --odom /car4/odom --scan /car4/s
 
 Usa `--period 0.5` para dos filas por segundo; detén un monitor con `Ctrl+C`.
 
-## 8. Resultados: cuatro carros, 10 vueltas (3-dic-2026)
+## 8. Resultados
+
+### 8.1 Cuatro carros, 10 vueltas (4-dic-2026)
+
+Prueba completa en el simulador con `sim_partA_4cars.yaml` (mapa original, cuatro carros) y el `gap_node` actual. La prueba termina cuando el carro 1 completa sus 10 vueltas.
+
+| Carro | Vueltas | Casi-colisiones | Contactos con paredes | Tiempo de vuelta promedio |
+|---|---|---|---|---|
+| Carro 1 | **10/10** | **0** | **0** | 103.19 s |
+| Carro 2 | 3 | 0 | 0 | 268.0 s |
+| Carro 3 | 3 | 0 | 0 | 266.5 s |
+| Carro 4 | 3 | 0 | 0 | 265.1 s |
+
+Carro 1: vuelta más rápida la 10 (tiempo de vuelta 88.83 s), más lenta la 5 (tiempo de vuelta 121.96 s), tiempo total 1031.94 s y 4773.9 m, velocidad promedio 4.63 m/s, máxima 8.83 m/s. Los contactos se verificaron comparando la huella de cada carro con el mapa durante toda la prueba.
+
+Resumen impreso por `gap_node` (carro 1) al terminar:
+
+```
+  RACE FINISHED (car1): 10 laps
+==============================================================================
+  Lap | Lap time (s) | Dist (m) | Avg (m/s) | Max (m/s) | Near-coll | Status
+  --------------------------------------------------------------------------
+    1 |       101.97 |    476.6 |      4.67 |      8.71 |         0 | TOO SLOW
+    2 |        99.09 |    477.3 |      4.82 |      8.75 |         0 | TOO SLOW
+    3 |        95.77 |    476.5 |      4.98 |      8.62 |         0 | TOO SLOW
+    4 |       109.41 |    479.5 |      4.38 |      8.74 |         0 | TOO SLOW
+    5 |       121.96 |    476.6 |      3.91 |      8.78 |         0 | TOO SLOW  <-- SLOWEST
+    6 |       112.41 |    476.7 |      4.24 |      8.80 |         0 | TOO SLOW
+    7 |       100.50 |    477.8 |      4.75 |      8.73 |         0 | TOO SLOW
+    8 |        97.35 |    476.4 |      4.89 |      8.77 |         0 | TOO SLOW
+    9 |       104.66 |    477.1 |      4.56 |      8.83 |         0 | TOO SLOW
+   10 |        88.83 |    479.3 |      5.40 |      8.73 |         0 | TOO SLOW  <-- FASTEST
+  --------------------------------------------------------------------------
+  Total time:          1031.94 s (17.20 min)
+  Total distance:      4773.9 m (4.774 km)
+  Average speed:       4.63 m/s
+  Top speed:           8.83 m/s (lap 9)
+  Average lap time:    103.19 s (std dev 8.94 s) | average lap distance: 477.4 m
+  Laps with lap time <= 60 s: 0/10 | <= 75 s: 0/10
+  Near-collisions:     0
+  --------------------------------------------------------------------------
+  WINNING LAP (fastest):  lap 10, lap time 88.83 s (479.3 m, 5.40 m/s average)
+  SLOWEST LAP (longest):  lap 5, lap time 121.96 s (476.6 m, 3.91 m/s average)
+  Lap time difference slowest - fastest: 33.13 s
+==============================================================================
+```
+
+Los tiempos de vuelta de esta corrida son más largos que el ritmo real del carro: RViz dibuja las cuatro trayectorias sin GPU y, a medida que las líneas crecen, usa la mayor parte del CPU, así que el simulador corre más lento que el tiempo real (los carros lentos, a 2.3 m/s constantes, tardaron unos 265 s por vuelta en lugar de unos 210 s). Los tiempos de vuelta se miden con el reloj de la computadora, así que crecen con eso; las vueltas, las distancias y las 0 casi-colisiones no dependen de ello.
+
+### 8.2 Corrida anterior (3-dic-2026)
 
 Prueba completa en el simulador con `sim_partA_4cars.yaml`. La prueba termina cuando el carro 1 completa sus 10 vueltas.
 
