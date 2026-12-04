@@ -497,7 +497,7 @@ Summary printed by `gap_node` (car 1) at the end:
 
 ## Videos
 
-- Part B simulation video, four cars on the obstacle map: <https://youtu.be/hE7hpjz9QAI>
+- Part B simulation video, four cars on the obstacle map: <https://youtu.be/hE7hpjz9QAI> (check minute 0:00)
 - Earlier Part B video, two cars: <https://youtu.be/u4fPRraASSs>
 
 ---
@@ -995,5 +995,5 @@ El estado `TOO SLOW` solo indica que las vueltas pasan de 75 s; no está relacio
 
 ## Videos
 
-- Video de la simulación de la Parte B, cuatro carros en el mapa con obstáculos: <https://youtu.be/hE7hpjz9QAI>
+- Video de la simulación de la Parte B, cuatro carros en el mapa con obstáculos: <https://youtu.be/hE7hpjz9QAI> (ver minuto 0:00)
 - Video anterior de la Parte B, dos carros: <https://youtu.be/u4fPRraASSs>

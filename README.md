@@ -542,7 +542,7 @@ After downloading, place each bag folder (with its `metadata.yaml` and data file
 ## Videos
 
 - Part A, simulation video (Sepang, 10 laps): <https://youtu.be/0oTz_tAV8ZI>
-- Part B, simulation video (four cars on the obstacle map): <https://youtu.be/hE7hpjz9QAI>. Details in [README_PartB.md](README_PartB.md).
+- Part B, simulation video (four cars on the obstacle map): <https://youtu.be/hE7hpjz9QAI> (check minute 0:00). Details in [README_PartB.md](README_PartB.md).
 - Earlier Part B video (two cars): <https://youtu.be/u4fPRraASSs>
 
 ---
@@ -1085,5 +1085,5 @@ Después de descargarlos, coloca cada carpeta del bag (con su `metadata.yaml` y 
 ## Videos
 
 - Parte A, video de la simulación (Sepang, 10 vueltas): <https://youtu.be/0oTz_tAV8ZI>
-- Parte B, video de la simulación (cuatro carros en el mapa con obstáculos): <https://youtu.be/hE7hpjz9QAI>. Detalles en [README_PartB.md](README_PartB.md).
+- Parte B, video de la simulación (cuatro carros en el mapa con obstáculos): <https://youtu.be/hE7hpjz9QAI> (ver minuto 0:00). Detalles en [README_PartB.md](README_PartB.md).
 - Video anterior de la Parte B (dos carros): <https://youtu.be/u4fPRraASSs>
