@@ -13,8 +13,6 @@ Goal: race **four cars** on the Sepang track with **5 obstacles**. Car 1 has to 
 - A new map was created: `Sepang_obs_map.png` / `Sepang_obs_map.yaml`.
 - The four-car setup is in `src/f1tenth_gym_ros/config/sim_4cars.yaml`.
 
-Environment setup (ROS 2 Humble, F1TENTH gym, dependencies) and build are in the [main README](README.md), steps 1 to 3 and 5.
-
 ![Sepang with the 5 obstacles](docs/sepang_obs_preview.png)
 
 *Obstacles in red circles; green line = start line.*
@@ -23,7 +21,72 @@ Environment setup (ROS 2 Humble, F1TENTH gym, dependencies) and build are in the
 
 *Close-up of each obstacle (left to right: 1 to 5).*
 
-## 1. How the obstacles were added
+## 1. Requirements
+
+- Ubuntu 22.04
+- ROS 2 Humble (desktop install, includes RViz). Follow the official guide:
+  <https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html>
+
+Install the tools used in the next steps:
+
+```bash
+sudo apt update
+sudo apt install -y git python3-pip python3-colcon-common-extensions python3-rosdep \
+  ros-humble-nav2-map-server ros-humble-nav2-lifecycle-manager \
+  ros-humble-ackermann-msgs ros-humble-joint-state-publisher ros-humble-xacro
+```
+
+Load ROS 2 automatically in every new terminal (once):
+
+```bash
+echo "source /opt/ros/humble/setup.bash" >> ~/.bashrc
+source ~/.bashrc
+```
+
+## 2. Install the F1TENTH gym
+
+The simulator core is a Python package that `f1tenth_gym_ros` uses:
+
+```bash
+cd $HOME
+git clone https://github.com/f1tenth/f1tenth_gym
+cd f1tenth_gym && pip3 install -e .
+```
+
+## 3. Download the repository
+
+The repository is already a colcon workspace (it contains `src/`), so clone it directly as the workspace folder:
+
+```bash
+cd $HOME
+git clone https://github.com/CristopherMancilla/F1Tentth-Project---object-avoidance.git F1Tenth-Repository
+cd F1Tenth-Repository
+```
+
+The last word of `git clone` is the folder name; with `F1Tenth-Repository` the workspace is `~/F1Tenth-Repository`, the path used in this guide. Use the URL of your own repository or fork if it is different.
+
+Install the ROS dependencies of the packages:
+
+```bash
+sudo rosdep init        # only the first time; ignore the error if it was already initialized
+rosdep update
+rosdep install --from-paths src --ignore-src -r -y --rosdistro humble
+```
+
+## 4. Build (first time and after any change)
+
+```bash
+cd ~/F1Tenth-Repository
+source /opt/ros/humble/setup.bash
+colcon build
+source install/setup.bash
+```
+
+If the build finishes (`Summary: ... finished`) but the terminal does not return the prompt, colcon is stuck sending a desktop notification: press `Ctrl+C` and build with `colcon build --event-handlers desktop_notification-` from then on.
+
+To start from scratch: `rm -rf build install log` and build again.
+
+## 5. How the obstacles were added
 
 1. One full Sepang lap was driven with `gap_node` and the car trajectory was recorded (475 m per lap).
 2. 5 points spread along the lap were chosen, on **straight sections** and away from the start line: 76, 159, 224, 270 and 363 m from the start.
@@ -49,7 +112,7 @@ python3 add_obstacles.py
 
 To move, add or change obstacles, edit the `OBSTACLES` list in the script. Each obstacle is `(shape, x, y, track direction, length, width)`, with shape `'cylinder'` (length = diameter) or `'rectangle'`. Then run the script again.
 
-## 2. Files
+## 6. Files
 
 | File | Description |
 |---|---|
@@ -64,7 +127,7 @@ To move, add or change obstacles, edit the `OBSTACLES` list in the script. Each 
 | `docs/sepang_obs_preview.png`, `docs/sepang_obstacles_zoom.png` | obstacle map and close-up of each obstacle |
 | `docs/sepang_four_cars.png` | start positions of the four cars |
 
-## 3. Four-car setup (`sim_4cars.yaml`)
+## 7. Four-car setup (`sim_4cars.yaml`)
 
 In `src/f1tenth_gym_ros/config/sim_4cars.yaml`, `map_path` must be the **absolute** path of the obstacle map, without extension (replace `<your_user>`). The four cars start 5 m apart on the main straight; car 1 must stay at `(0, 0)`, where the start line and the lap counter are:
 
@@ -102,7 +165,7 @@ After any change, build again (`colcon build`, or `colcon build --event-handlers
 
 **How the remapping works.** By default `gap_node` reads `/scan` and `/ego_racecar/odom` and publishes `/drive`. ROS remapping (`-r old:=new`) changes those names when the node starts, without touching the code: `-r /scan:=/car3/scan -r /ego_racecar/odom:=/car3/odom -r /drive:=/car3/drive` makes a copy of `gap_node` drive car 3, and `-r __node:=car3_node` gives it a unique node name. Car 2 uses the node's topic parameters instead (`-p scan_topic:=/opp_scan ...`); both ways are equivalent.
 
-## 4. Run the simulation with four cars
+## 8. Run the simulation with four cars
 
 You need **5 terminals**. In each one, run first:
 
@@ -214,9 +277,9 @@ The recorded rosbag files, with the information of the simulation topics (LiDAR,
 
 After downloading, place each bag folder (with its `metadata.yaml` and data file) inside `bags/` and check it with `ros2 bag info bags/<folder>`.
 
-## 5. Results
+## 9. Results
 
-### 5.1 Four cars, current map (Dec 4 2026)
+### 9.1 Four cars, current map (Dec 4 2026)
 
 Full simulator test with `sim_4cars.yaml` and the current obstacle map (obstacle 3 is a Ø 0.5 m cylinder, 1.62 m passage). The four cars run `gap_node`; cars 2, 3 and 4 at 2.3 m/s, cars 3 and 4 through remapping. The test ends when car 1 completes its 10 laps.
 
@@ -263,7 +326,7 @@ RACE FINISHED (car1): 10 laps
 
 The lap times of this run are longer than usual (121.5 s on average instead of about 87 s) because the computer was running other simulations at the same time: the simulator ran slower than real time, and lap times are measured with the computer clock. The distances, the 10 laps and the 0 near-collisions do not depend on that.
 
-### 5.2 Four cars, previous map (Dec 2 2026)
+### 9.2 Four cars, previous map (Dec 2 2026)
 
 Same test with the previous version of the map, where obstacle 3 was a Ø 0.7 m cylinder (1.42 m passage). In later runs with that map car 1 sometimes hit obstacle 3 while overtaking a slow car next to it, which is why obstacle 3 was made smaller.
 
@@ -309,7 +372,7 @@ Summary printed by `gap_node` (car 1) at the end:
 
 `TOO SLOW` only means the laps are longer than 75 s; it is not related to collisions. `gap_node` treats the other cars as walls and does not predict their motion, so overtaking at the narrowest points of the track (next to an obstacle or in a hairpin) can still fail in some runs. In this test every overtake happened with enough room.
 
-## 6. Troubleshooting
+## 10. Troubleshooting
 
 | Problem | Solution |
 |---|---|
@@ -322,9 +385,10 @@ Summary printed by `gap_node` (car 1) at the end:
 | A car touches an obstacle | lower `v_max` or raise `safety_margin` for that car, e.g. `-p v_max:=10.0 -p safety_margin:=0.30` |
 | `Failed to publish: publisher's context is invalid` when stopping with `Ctrl+C` | it appears when closing `gap_node` after the summary; it does not affect the test |
 
-## Video
+## Videos
 
-Part B simulation video: <https://youtu.be/u4fPRraASSs>
+- Part B simulation video, four cars on the obstacle map: <https://youtu.be/hE7hpjz9QAI>
+- Earlier Part B video, two cars: <https://youtu.be/u4fPRraASSs>
 
 ---
 
@@ -337,8 +401,6 @@ Objetivo: hacer correr **cuatro carros** en la pista de Sepang con **5 obstácul
 - Se creó un mapa nuevo: `Sepang_obs_map.png` / `Sepang_obs_map.yaml`.
 - La configuración de los cuatro carros está en `src/f1tenth_gym_ros/config/sim_4cars.yaml`.
 
-La instalación del entorno (ROS 2 Humble, F1TENTH gym, dependencias) y la compilación están en el [README principal](README.md), pasos 1 a 3 y 5.
-
 ![Sepang con los 5 obstáculos](docs/sepang_obs_preview.png)
 
 *Obstáculos en círculos rojos; línea verde = línea de inicio.*
@@ -347,7 +409,72 @@ La instalación del entorno (ROS 2 Humble, F1TENTH gym, dependencias) y la compi
 
 *Detalle de cada obstáculo (de izquierda a derecha: 1 a 5).*
 
-## 1. Cómo se agregaron los obstáculos
+## 1. Requisitos
+
+- Ubuntu 22.04
+- ROS 2 Humble (instalación de escritorio, incluye RViz). Sigue la guía oficial:
+  <https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html>
+
+Instala las herramientas que se usan en los siguientes pasos:
+
+```bash
+sudo apt update
+sudo apt install -y git python3-pip python3-colcon-common-extensions python3-rosdep \
+  ros-humble-nav2-map-server ros-humble-nav2-lifecycle-manager \
+  ros-humble-ackermann-msgs ros-humble-joint-state-publisher ros-humble-xacro
+```
+
+Carga ROS 2 automáticamente en cada terminal nueva (una sola vez):
+
+```bash
+echo "source /opt/ros/humble/setup.bash" >> ~/.bashrc
+source ~/.bashrc
+```
+
+## 2. Instalar el F1TENTH gym
+
+El núcleo del simulador es un paquete de Python que usa `f1tenth_gym_ros`:
+
+```bash
+cd $HOME
+git clone https://github.com/f1tenth/f1tenth_gym
+cd f1tenth_gym && pip3 install -e .
+```
+
+## 3. Descargar el repositorio
+
+El repositorio ya es un workspace de colcon (contiene `src/`), así que se clona directamente como la carpeta del workspace:
+
+```bash
+cd $HOME
+git clone https://github.com/CristopherMancilla/F1Tentth-Project---object-avoidance.git F1Tenth-Repository
+cd F1Tenth-Repository
+```
+
+La última palabra de `git clone` es el nombre de la carpeta; con `F1Tenth-Repository` el workspace queda en `~/F1Tenth-Repository`, la ruta que usa esta guía. Si tu repositorio o fork tiene otra URL, usa esa.
+
+Instala las dependencias de ROS de los paquetes:
+
+```bash
+sudo rosdep init        # solo la primera vez; ignora el error si ya estaba inicializado
+rosdep update
+rosdep install --from-paths src --ignore-src -r -y --rosdistro humble
+```
+
+## 4. Compilar (la primera vez y después de cualquier cambio)
+
+```bash
+cd ~/F1Tenth-Repository
+source /opt/ros/humble/setup.bash
+colcon build
+source install/setup.bash
+```
+
+Si la compilación termina (`Summary: ... finished`) pero la terminal no devuelve el prompt, colcon se quedó enviando una notificación de escritorio: presiona `Ctrl+C` y compila con `colcon build --event-handlers desktop_notification-` desde entonces.
+
+Para empezar de cero: `rm -rf build install log` y compila de nuevo.
+
+## 5. Cómo se agregaron los obstáculos
 
 1. Se recorrió una vuelta completa de Sepang con `gap_node` y se guardó la trayectoria del carro (475 m por vuelta).
 2. Se eligieron 5 puntos repartidos en la vuelta, en **rectas** (sin curvas cerradas) y lejos de la línea de inicio: a 76, 159, 224, 270 y 363 m desde la salida.
@@ -373,7 +500,7 @@ python3 add_obstacles.py
 
 Para mover, agregar o cambiar los obstáculos, edita la lista `OBSTACLES` del script. Cada obstáculo es `(forma, x, y, dirección de la pista, largo, ancho)`, con forma `'cylinder'` (largo = diámetro) o `'rectangle'`. Luego ejecuta el script de nuevo.
 
-## 2. Archivos
+## 6. Archivos
 
 | Archivo | Descripción |
 |---|---|
@@ -388,7 +515,7 @@ Para mover, agregar o cambiar los obstáculos, edita la lista `OBSTACLES` del sc
 | `docs/sepang_obs_preview.png`, `docs/sepang_obstacles_zoom.png` | mapa con obstáculos y detalle de cada obstáculo |
 | `docs/sepang_four_cars.png` | posiciones iniciales de los cuatro carros |
 
-## 3. Configuración de los cuatro carros (`sim_4cars.yaml`)
+## 7. Configuración de los cuatro carros (`sim_4cars.yaml`)
 
 En `src/f1tenth_gym_ros/config/sim_4cars.yaml`, `map_path` debe ser la ruta **absoluta** del mapa con obstáculos, sin extensión (reemplaza `<tu_usuario>`). Los cuatro carros arrancan separados 5 m en la recta principal; el carro 1 debe quedar en `(0, 0)`, donde están la línea de inicio y el contador de vueltas:
 
@@ -426,7 +553,7 @@ Después de cualquier cambio, vuelve a compilar (`colcon build`, o `colcon build
 
 **Cómo funciona el remapeo.** Por defecto `gap_node` lee `/scan` y `/ego_racecar/odom` y publica en `/drive`. El remapeo de ROS (`-r viejo:=nuevo`) cambia esos nombres al iniciar el nodo, sin tocar el código: `-r /scan:=/car3/scan -r /ego_racecar/odom:=/car3/odom -r /drive:=/car3/drive` hace que una copia de `gap_node` maneje el carro 3, y `-r __node:=car3_node` le da un nombre de nodo único. El carro 2 usa en cambio los parámetros de tópicos del nodo (`-p scan_topic:=/opp_scan ...`); las dos formas son equivalentes.
 
-## 4. Correr la simulación con cuatro carros
+## 8. Correr la simulación con cuatro carros
 
 Se necesitan **5 terminales**. En cada una, ejecuta primero:
 
@@ -538,9 +665,9 @@ Los archivos rosbag grabados, con la información de los tópicos de la simulaci
 
 Después de descargarlos, coloca cada carpeta del bag (con su `metadata.yaml` y su archivo de datos) dentro de `bags/` y revísala con `ros2 bag info bags/<carpeta>`.
 
-## 5. Resultados
+## 9. Resultados
 
-### 5.1 Cuatro carros, mapa actual (4-dic-2026)
+### 9.1 Cuatro carros, mapa actual (4-dic-2026)
 
 Prueba completa en el simulador con `sim_4cars.yaml` y el mapa de obstáculos actual (el obstáculo 3 es un cilindro de Ø 0.5 m, paso libre de 1.62 m). Los cuatro carros usan `gap_node`; los carros 2, 3 y 4 a 2.3 m/s, los carros 3 y 4 mediante remapeo. La prueba termina cuando el carro 1 completa sus 10 vueltas.
 
@@ -587,7 +714,7 @@ RACE FINISHED (car1): 10 laps
 
 Los tiempos de vuelta de esta corrida son más largos de lo normal (121.5 s de promedio en lugar de unos 87 s) porque la computadora estaba corriendo otras simulaciones al mismo tiempo: el simulador corrió más lento que el tiempo real, y los tiempos de vuelta se miden con el reloj de la computadora. Las distancias, las 10 vueltas y las 0 casi-colisiones no dependen de eso.
 
-### 5.2 Cuatro carros, mapa anterior (2-dic-2026)
+### 9.2 Cuatro carros, mapa anterior (2-dic-2026)
 
 La misma prueba con la versión anterior del mapa, en la que el obstáculo 3 era un cilindro de Ø 0.7 m (paso libre de 1.42 m). En corridas posteriores con ese mapa el carro 1 a veces chocaba con el obstáculo 3 al adelantar a un carro lento junto a él; por eso se hizo más pequeño el obstáculo 3.
 
@@ -633,7 +760,7 @@ Resumen impreso por `gap_node` (carro 1) al terminar:
 
 El estado `TOO SLOW` solo indica que las vueltas pasan de 75 s; no está relacionado con colisiones. `gap_node` trata a los otros carros como paredes y no predice su movimiento, así que un adelantamiento en los puntos más angostos de la pista (junto a un obstáculo o en una horquilla) todavía puede fallar en algunas corridas. En esta prueba todos los adelantamientos ocurrieron con espacio suficiente.
 
-## 6. Solución de problemas
+## 10. Solución de problemas
 
 | Problema | Solución |
 |---|---|
@@ -646,6 +773,7 @@ El estado `TOO SLOW` solo indica que las vueltas pasan de 75 s; no está relacio
 | Un carro toca un obstáculo | baja `v_max` o sube `safety_margin` de ese carro, por ejemplo `-p v_max:=10.0 -p safety_margin:=0.30` |
 | Error `Failed to publish: publisher's context is invalid` al detener con `Ctrl+C` | aparece al cerrar `gap_node` después del resumen; no afecta la prueba |
 
-## Video
+## Videos
 
-Video de la simulación de la Parte B: <https://youtu.be/u4fPRraASSs>
+- Video de la simulación de la Parte B, cuatro carros en el mapa con obstáculos: <https://youtu.be/hE7hpjz9QAI>
+- Video anterior de la Parte B, dos carros: <https://youtu.be/u4fPRraASSs>
